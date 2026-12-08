@@ -1,481 +1,231 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VC Inventory</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<title>Warehouse Inventory Tool</title>
+<meta name="claude:search" content="Warehouse inventory management tool. Track stock by SKU, bin and final bin (SKU plus bin) with quantity, record receipts, dispatches, transfers and adjustments, and see day, week and month movement reports by SKU, bin or SKU-bin. Resembles a simple WMS stock ledger.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--navy:#1f3864;--bg:#f4f6fa;--card:#fff;--line:#d9dee8;--txt:#1b1f27;--mut:#5f6b7a}
-@media(prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1d232d;--line:#333c4a;--txt:#e8ecf2;--mut:#9aa6b6}}
-*{box-sizing:border-box}body{margin:0;font:13px Arial,sans-serif;background:var(--bg);color:var(--txt)}
-header{background:var(--navy);color:#fff;padding:12px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-header h1{font-size:17px;margin:0;flex:1}
-nav{display:flex;gap:4px;padding:10px 20px 0}
-nav button{border:0;background:none;padding:8px 14px;cursor:pointer;color:var(--mut);font:inherit;border-bottom:2px solid transparent}
-nav button.on{color:var(--navy);border-color:var(--navy);font-weight:bold}
-@media(prefers-color-scheme:dark){nav button.on{color:#8db4ff;border-color:#8db4ff}}
-main{padding:14px 20px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:3px;color:var(--mut);font-size:11px}
-input,select,textarea,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--txt)}
-button.p{background:var(--navy);color:#fff;border-color:var(--navy);cursor:pointer}header button{background:#fff;color:var(--navy);cursor:pointer}
-.msg{margin-top:8px;font-weight:bold}.ok{color:#2e7d32}.new{color:#b26a00}.bad{color:#c62828}
-.tw{overflow:auto;max-height:62vh}table{border-collapse:collapse;width:100%}
-th{background:var(--navy);color:#fff;position:sticky;top:0;padding:7px;text-align:left;white-space:nowrap}
-td{padding:5px 7px;border-bottom:1px solid var(--line);white-space:nowrap}td.n,th.n{text-align:right}
-tr.nw td{background:rgba(76,175,80,.14)}tr.neg td.c{color:#c62828;font-weight:bold}tfoot td{font-weight:bold;background:rgba(31,56,100,.12)}
-.kpi{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.kpi div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 16px;min-width:120px}
-.kpi b{display:block;font-size:19px;margin-top:3px}.hide{display:none}small{color:var(--mut)}
+:root{--bg:#f6f7f5;--card:#fff;--fg:#1b2420;--mut:#66726b;--bd:#d9dfda;--acc:#1f6f54;--accfg:#fff;--in:#1f7a4d;--out:#b3402a;--hd:#eaeee9;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--card:#1c2420;--fg:#e8eee9;--mut:#93a39a;--bd:#2f3b35;--acc:#4fc596;--accfg:#0b1a13;--in:#58c98d;--out:#f08a72;--hd:#242e29}}
+:root[data-theme="dark"]{--bg:#141a17;--card:#1c2420;--fg:#e8eee9;--mut:#93a39a;--bd:#2f3b35;--acc:#4fc596;--accfg:#0b1a13;--in:#58c98d;--out:#f08a72;--hd:#242e29}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{padding:16px 20px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px}
+h1{font-size:22px;margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:700}
+.sub{color:var(--mut);font-size:13px}
+nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:1px solid var(--bd);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;font:inherit;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--fg);border-color:var(--acc);font-weight:600}
+main{padding:18px 20px 40px;max-width:1100px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:7px 9px;min-width:120px}
+textarea{width:100%;min-height:120px;font-family:Consolas,monospace;font-size:13px}
+button.p,button.s{font:inherit;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--acc)}
+button.p{background:var(--acc);color:var(--accfg);font-weight:600}
+button.s{background:none;color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 11px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{background:var(--hd);font-weight:600;position:sticky;top:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.in{color:var(--in)}.out{color:var(--out)}
+.msg{margin:8px 0;font-size:13px;min-height:18px}.err{color:var(--out)}.ok{color:var(--in)}
+.kpi{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px}.kpi b{font-size:20px;display:block}.kpi span{font-size:12px;color:var(--mut)}
+.note{color:var(--mut);font-size:12px;margin:6px 0}
 </style>
 </head>
 <body>
-<header>
-  <h1>VC INVENTORY &nbsp;<small style="color:#c9d6ee">DF + India | Stock In / RTV IN / Stock Out</small></h1>
-  <button onclick="$('file').click()">Import Excel (base)</button>
-  <label style="color:#c9d6ee;flex-direction:row;align-items:center;gap:6px">Export for <select id="sel"></select></label>
-  <button id="xbtn" onclick="exportXlsx()">Export Excel</button>
-  <button onclick="resetAll()">Reset</button>
-  <small id="cloud" style="color:#c9d6ee">Local</small>
-  <input id="file" type="file" accept=".xlsx,.xls" class="hide">
-</header>
-<nav id="tabs"></nav>
-<main>
-  <div class="card row">
-    <label>From Date<input type="date" id="from"></label>
-    <label>To Date<input type="date" id="to"></label>
-    <label>Daily Format export<select id="dAll"><option value="0">Sirf movement wale bins</option><option value="1">Saare bins (badi file)</option></select></label>
-    <small>Period Opening/Closing ke liye. Dono inventory aur Daily tab isi se chalte hain.</small>
-  </div>
-
-  <section id="t-entry">
-    <div class="card">
-      <div class="row">
-        <label>Date<input type="date" id="e-date"></label>
-        <label>Inventory<select id="e-inv"></select></label>
-        <label>Type<select id="e-type"></select></label>
-        <label>SKU<input id="e-sku"></label>
-        <label>Bin<input id="e-bin"></label>
-        <label>Qty<input id="e-qty" type="number" min="1" style="width:80px"></label>
-        <button class="p" onclick="addOne()">Add Entry</button>
-      </div>
-      <div id="e-msg" class="msg"></div>
-    </div>
-    <div class="card">
-      <b>Stock Import (Current Inventory)</b> <small>Columns: SKU, Bin, Final Barcode, Closing Qty (optional: Brand). Ye file us inventory ka base stock replace karti hai. Duplicate barcodes sum hoke unique ho jate hain. Entry log safe rehta hai.</small>
-      <div class="row" style="margin-top:8px"><button class="p" onclick="pickBase('India Inventory')">Upload India Inventory</button><button class="p" onclick="pickBase('DF Inventory')">Upload DF Inventory</button><button onclick="baseTemplate()">Download Template</button></div>
-      <input id="bfile" type="file" accept=".xlsx,.xls,.csv" class="hide">
-      <div id="i-msg" class="msg"></div>
-    </div>
-    <div class="card">
-      <b>Excel upload (IN / OUT)</b> <small>Columns: SKU, Bin, Qty (optional: Date, Inventory, Type). Jo columns na hon unke liye upar ki Date/Inventory/Type lagegi. Duplicate rows (same date + inventory + type + barcode) automatically sum hoke unique ho jati hain.</small>
-      <div class="row" style="margin-top:8px"><button class="p" onclick="$('efile').click()">Upload Excel</button><button onclick="template()">Download Template</button></div>
-      <input id="efile" type="file" accept=".xlsx,.xls,.csv" class="hide">
-      <div id="u-msg" class="msg"></div>
-    </div>
-    <div class="card">
-      <b>Bulk paste</b> <small>(Excel se SKU, Bin, Qty copy karke paste karein; upar wali Date/Inventory/Type lagegi)</small>
-      <div class="row" style="margin-top:8px"><textarea id="bulk" rows="4" style="flex:1;min-width:260px" placeholder="207ES00072&#9;IN-1FB-B1A1&#9;10"></textarea>
-      <button class="p" onclick="addBulk()">Add All</button></div>
-      <div id="b-msg" class="msg"></div>
-    </div>
-    <div class="card"><b>Entry Log</b> <small>(latest 200)</small><div class="tw" id="log"></div></div>
-  </section>
-
-  <section id="t-df" class="hide"></section>
-  <section id="t-in" class="hide"></section>
-  <section id="t-daily" class="hide"></section>
-  <section id="t-led" class="hide"></section>
-</main>
-
+<header><h1>Warehouse Inventory</h1><span class="sub">SKU · Bin · Final Bin · Qty with movement reports</span></header>
+<nav id="nav"></nav>
+<main id="app"></main>
 <script>
-const INV=['DF Inventory','India Inventory'],TYPES=['Stock In','RTV IN','Stock Out'];
-const $=id=>document.getElementById(id);
-let S=JSON.parse(localStorage.getItem('vc')||'null')||{base:{'DF Inventory':{},'India Inventory':{}},log:[]};
-let saveT;
-const save=()=>{try{localStorage.setItem('vc',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(cloudSave,1500)};
-/* ---------- Upstash sync (via /api/state) ---------- */
-const API='/api/state',hdr=()=>({'x-app-key':localStorage.getItem('vckey')||''});
-const setCloud=t=>{$('cloud').textContent=t};
-async function cloudSave(){
-  try{
-    const s=JSON.stringify(S),parts=[];for(let i=0;i<s.length;i+=400000)parts.push(s.slice(i,i+400000));
-    setCloud('Saving...');
-    for(let i=0;i<parts.length;i++){
-      const r=await fetch(`${API}?i=${i}&n=${parts.length}`,{method:'POST',headers:{...hdr(),'Content-Type':'text/plain'},body:parts[i]});
-      if(!r.ok)throw new Error(r.status);
-    }
-    setCloud('Cloud synced');
-  }catch(e){setCloud('Local only (cloud save fail)')}
-}
-async function cloudLoad(){
-  try{
-    let r=await fetch(API+'?i=0',{headers:hdr()});
-    if(r.status===401){const k=prompt('App password:');if(!k)return setCloud('Locked');localStorage.setItem('vckey',k);return cloudLoad()}
-    if(!r.ok)throw new Error(r.status);
-    const j=await r.json();
-    if(!j.n){setCloud('Cloud empty');if(S.log.length||Object.keys(S.base['India Inventory']).length)cloudSave();return}
-    let s=j.chunk;
-    for(let i=1;i<j.n;i++)s+=(await(await fetch(API+'?i='+i,{headers:hdr()})).json()).chunk;
-    S=JSON.parse(s);localStorage.setItem('vc',s);setCloud('Cloud synced');render();
-  }catch(e){setCloud('Local only')}
-}
-const key=(s,b)=>(String(s).trim()+' '+String(b).trim()).toUpperCase();
-const fmt=n=>Number(n).toLocaleString('en-IN');
-const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-let tab='entry',q={};
+var KEY='inv_tool_v1',S={stock:{},tx:[]},tab='stock',msg={t:'',c:''};
+var Q={stock:'',rep:{p:'day',g:'sku',from:'',to:''}};
 
-/* ---------- core calc ---------- */
-function skuBrand(){const m={};for(const r of Object.values(S.base['India Inventory']))m[r.sku.toUpperCase()]=r.brand;return m}
-function compute(inv,from,to){
-  const rows={},sb=skuBrand();
-  for(const [k,r] of Object.entries(S.base[inv]))rows[k]={brand:r.brand,sku:r.sku,bin:r.bin,base:r.qty,open:r.qty,in:0,rtv:0,out:0,nw:false};
-  for(const e of S.log){
-    if(e.inv!==inv)continue;const k=key(e.sku,e.bin);
-    const r=rows[k]||(rows[k]={brand:sb[String(e.sku).trim().toUpperCase()]||'Unmapped SKU',sku:e.sku.trim(),bin:e.bin.trim(),base:0,open:0,in:0,rtv:0,out:0,nw:true});
-    const sign=e.type==='Stock Out'?-1:1;
-    if(e.date<from)r.open+=sign*e.qty;
-    else if(e.date<=to){if(e.type==='Stock In')r.in+=e.qty;else if(e.type==='RTV IN')r.rtv+=e.qty;else r.out+=e.qty}
-  }
-  for(const r of Object.values(rows))r.close=r.open+r.in+r.rtv-r.out;
-  return Object.values(rows);
-}
-const sum=(rows,f)=>rows.reduce((a,r)=>a+r[f],0);
-
-/* ---------- entries ---------- */
-function status(inv,sku,bin){
-  const k=key(sku,bin);if(S.base[inv][k])return'ok';
-  return S.log.some(e=>e.inv===inv&&key(e.sku,e.bin)===k)?'new2':'new';
-}
-const MSG={ok:['ok','OK - Bin matched'],new:['new','NEW BIN - master mein add ho gaya, phir stock post hua'],new2:['new','OK - Bin pehle auto-add ho chuka hai']};
-function push(inv,type,date,sku,bin,qty){
-  sku=String(sku).trim();bin=String(bin).trim();qty=Number(qty);
-  if(!date||!sku||!bin||!(qty>0)||!Number.isInteger(qty))return null;
-  const st=status(inv,sku,bin),k=key(sku,bin);
-  const ex=S.log.find(e=>e.date===date&&e.inv===inv&&e.type===type&&key(e.sku,e.bin)===k);
-  if(ex){ex.qty+=qty;push.merged++}else S.log.push({id:Date.now()+Math.random(),date,inv,type,sku,bin,qty});
-  return st;
-}
-push.merged=0;
-/* ---------- Excel upload (IN / OUT) ---------- */
-const normType=v=>{v=String(v).trim().toLowerCase();return /rtv/.test(v)?'RTV IN':/out/.test(v)?'Stock Out':/in/.test(v)?'Stock In':null};
-const normInv=v=>{v=String(v).trim().toLowerCase();return !v?null:/df/.test(v)?'DF Inventory':'India Inventory'};
-function normDate(v){
-  if(v===''||v==null)return null;
-  if(typeof v==='number')return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);
-  v=String(v).trim();let m=v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if(m)return`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
-  m=v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
-  return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:null;
-}
-$('efile').onchange=async ev=>{
-  const f=ev.target.files[0];if(!f)return;
-  const wb=XLSX.read(await f.arrayBuffer()),a=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
-  const hi=a.findIndex((r,i)=>i<20&&r.map(x=>String(x).trim().toLowerCase()).includes('sku'));
-  const m=$('u-msg');
-  if(hi<0){m.className='msg bad';m.textContent='SKU, Bin, Qty headers wali row nahi mili';return}
-  const h=a[hi].map(x=>String(x).trim().toLowerCase()),ix=n=>h.indexOf(n);
-  const iS=ix('sku'),iB=ix('bin'),iQ=ix('qty'),iD=ix('date'),iI=ix('inventory'),iT=ix('type');
-  if(iB<0||iQ<0){m.className='msg bad';m.textContent='Bin aur Qty columns zaroori hain';return}
-  let rows=0,ok=0,bad=0,nw=0;push.merged=0;
-  for(const r of a.slice(hi+1)){
-    if(r.every(x=>x===''))continue;rows++;
-    const date=iD>=0&&r[iD]!==''?normDate(r[iD]):$('e-date').value,
-          inv=iI>=0&&r[iI]!==''?normInv(r[iI]):$('e-inv').value,
-          type=iT>=0&&r[iT]!==''?normType(r[iT]):$('e-type').value;
-    const st=date&&inv&&type?push(inv,type,date,r[iS],r[iB],r[iQ]):null;
-    st?(ok++,st==='new'&&nw++):bad++;
-  }
-  m.className='msg '+(bad?'bad':'ok');
-  m.textContent=`${rows} rows padhi: ${ok} post hui (${push.merged} duplicate rows merge/sum hui, ${nw} new bins auto-added), ${bad} galat/incomplete`;
-  save();render();ev.target.value='';
-};
-/* ---------- Base stock import (per inventory) ---------- */
-let baseInv=null;
-const pickBase=inv=>{baseInv=inv;$('bfile').click()};
-function baseTemplate(){
-  const ws=XLSX.utils.aoa_to_sheet([['Brand','SKU','Bin','Final Barcode','Closing Qty'],['7Essensial','207ES00072','IN-1FB-B1A1','207ES00072 IN-1FB-B1A1',3]]),wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'Inventory(Detailed)');XLSX.writeFile(wb,'VC_Inventory_Detailed_Template.xlsx');
-}
-$('bfile').onchange=async ev=>{
-  const f=ev.target.files[0],inv=baseInv,m=$('i-msg');if(!f||!inv)return;
-  const wb=XLSX.read(await f.arrayBuffer());let a=null,hi=-1;
-  const low=r=>r.map(x=>String(x).trim().toLowerCase());
-  for(const n of wb.SheetNames){
-    const t=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''}),i=t.findIndex((r,j)=>j<20&&low(r).includes('sku')&&low(r).includes('bin'));
-    if(i>=0){a=t;hi=i;break}
-  }
-  if(!a){m.className='msg bad';m.textContent='SKU aur Bin headers wali sheet nahi mili';ev.target.value='';return}
-  const h=low(a[hi]),ix=n=>h.indexOf(n);
-  const qi=['closing qty','closing stock','closing balance','closing','qty','quantity','base stock'].map(ix).find(i=>i>=0);
-  if(qi===undefined){m.className='msg bad';m.textContent='Closing Qty column nahi mila';ev.target.value='';return}
-  const old=S.base[inv],sb=skuBrand(),base={};let rows=0,bad=0,dup=0;
-  for(const r of a.slice(hi+1)){
-    if(r.every(x=>x===''))continue;rows++;
-    const sku=String(r[ix('sku')]).trim(),bin=String(r[ix('bin')]).trim(),qty=Number(r[qi]);
-    if(!sku||!bin||isNaN(qty)){bad++;continue}
-    const k=key(sku,bin);
-    if(base[k]){base[k].qty+=qty;dup++}
-    else{
-      let brand=ix('brand')>=0?String(r[ix('brand')]).trim():'';
-      brand=brand||(old[k]&&old[k].brand)||sb[sku.toUpperCase()]||'';
-      base[k]={brand,sku,bin,qty};
-    }
-  }
-  const n=Object.keys(base).length,tot=Object.values(base).reduce((x,r)=>x+r.qty,0);
-  if(!confirm(`${inv}: ${fmt(n)} unique bins, total closing ${fmt(tot)}.\nPurana ${inv} base replace hoga. Continue?`)){ev.target.value='';return}
-  S.base[inv]=base;save();render();ev.target.value='';
-  m.className='msg '+(bad?'bad':'ok');
-  m.textContent=`${inv} import ho gaya: ${rows} rows -> ${fmt(n)} unique bins (${dup} duplicate merge), total ${fmt(tot)}, ${bad} galat rows skip`;
-};
-function template(){
-  const ws=XLSX.utils.aoa_to_sheet([['Date','Inventory','Type','SKU','Bin','Qty'],['2026-11-20','India Inventory','Stock In','207ES00072','IN-1FB-B1A1',10]]),wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'Entries');XLSX.writeFile(wb,'VC_InOut_Template.xlsx');
-}
-function addOne(){
-  const st=push($('e-inv').value,$('e-type').value,$('e-date').value,$('e-sku').value,$('e-bin').value,$('e-qty').value);
-  const m=$('e-msg');
-  if(!st){m.className='msg bad';m.textContent='ERROR - Date, SKU, Bin aur Qty (whole number > 0) zaroori hai';return}
-  let [c,t]=MSG[st];if(st==='new'&&$('e-type').value==='Stock Out'){c='bad';t='WARNING - Stock Out new bin par (negative stock)'}
-  m.className='msg '+c;m.textContent=t+'  |  '+key($('e-sku').value,$('e-bin').value);
-  save();['e-sku','e-bin','e-qty'].forEach(i=>$(i).value='');$('e-sku').focus();render();
-}
-function addBulk(){
-  let ok=0,bad=0,nw=0;push.merged=0;
-  for(const ln of $('bulk').value.split('\n')){
-    if(!ln.trim())continue;const p=ln.trim().split(/[\t, ]+/);
-    const st=p.length>=3?push($('e-inv').value,$('e-type').value,$('e-date').value,p[0],p[1],p[2]):null;
-    st?(ok++,st==='new'&&nw++):bad++;
-  }
-  $('b-msg').className='msg '+(bad?'bad':'ok');
-  $('b-msg').textContent=`${ok} entries add hui (${push.merged} duplicate merge, ${nw} new bins auto-added), ${bad} rows galat/incomplete`;
-  if(ok){save();$('bulk').value='';render()}
-}
-function del(id){S.log=S.log.filter(e=>e.id!==id);save();render()}
-
-/* ---------- render ---------- */
-function invTable(inv,id){
-  const from=$('from').value,to=$('to').value,rows=compute(inv,from,to),s=(q[id]||'').toLowerCase();
-  const view=rows.filter(r=>!s||(r.sku+' '+r.bin+' '+r.brand).toLowerCase().includes(s)).sort((a,b)=>b.nw-a.nw);
-  const shown=view.slice(0,300);
-  $(id).innerHTML=`<div class="kpi">${[['Bins',rows.length],['Opening',sum(rows,'open')],['Stock In',sum(rows,'in')],['RTV IN',sum(rows,'rtv')],['Stock Out',sum(rows,'out')],['Closing',sum(rows,'close')]].map(([a,b])=>`<div>${a}<b>${fmt(b)}</b></div>`).join('')}</div>
-  <div class="card"><div class="row"><label>Search SKU / Bin / Brand<input value="${esc(q[id]||'')}" oninput="q['${id}']=this.value;invTable('${inv}','${id}')" id="s-${id}"></label>
-  <small>${fmt(view.length)} bins${view.length>300?' (pehle 300 dikh rahe, search karein)':''}. Green = auto-added bin.</small></div>
-  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Brand</th><th>SKU</th><th>Bin</th><th>Final Barcode</th><th class="n">Base</th><th class="n">Opening</th><th class="n">Stock In</th><th class="n">RTV IN</th><th class="n">Stock Out</th><th class="n">Closing</th></tr></thead><tbody>
-  ${shown.map(r=>`<tr class="${r.nw?'nw':''} ${r.close<0?'neg':''}"><td>${esc(r.brand)}</td><td>${esc(r.sku)}</td><td>${esc(r.bin)}</td><td>${esc(r.sku+' '+r.bin)}</td><td class="n">${fmt(r.base)}</td><td class="n">${fmt(r.open)}</td><td class="n">${fmt(r.in)}</td><td class="n">${fmt(r.rtv)}</td><td class="n">${fmt(r.out)}</td><td class="n c">${fmt(r.close)}</td></tr>`).join('')}
-  </tbody></table></div></div>`;
-  const i=$('s-'+id);if(i&&document.activeElement===document.body&&s){i.focus();i.setSelectionRange(s.length,s.length)}
-}
-function daily(){
-  const from=$('from').value,to=$('to').value;let h='';
-  for(const inv of INV){
-    const base=Object.values(S.base[inv]).reduce((a,r)=>a+r.qty,0),L=S.log.filter(e=>e.inv===inv);
-    let open=base+L.filter(e=>e.date<from).reduce((a,e)=>a+(e.type==='Stock Out'?-e.qty:e.qty),0);
-    let body='',d=new Date(from+'T00:00:00'),end=new Date(to+'T00:00:00'),n=0;
-    for(;d<=end&&n<62;d.setDate(d.getDate()+1),n++){
-      const ds=d.toLocaleDateString('en-CA'),x=L.filter(e=>e.date===ds),f=t=>x.filter(e=>e.type===t).reduce((a,e)=>a+e.qty,0);
-      const i=f('Stock In'),r=f('RTV IN'),o=f('Stock Out'),c=open+i+r-o;
-      body+=`<tr><td>${ds}</td><td class="n">${fmt(open)}</td><td class="n">${fmt(i)}</td><td class="n">${fmt(r)}</td><td class="n">${fmt(o)}</td><td class="n"><b>${fmt(c)}</b></td></tr>`;open=c;
-    }
-    h+=`<div class="card"><b>${inv}</b> <small>(same date ki entries sum hoti hain)</small><div class="tw"><table><thead><tr><th>Date</th><th class="n">Opening</th><th class="n">Stock In</th><th class="n">RTV IN</th><th class="n">Stock Out</th><th class="n">Closing</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
-  }
-  $('t-daily').innerHTML=h;
-}
-/* Sep-style: har date ke liye Opening | Stock In | Stock Out | RTV IN | Closing */
-function dailyFormat(inv,from,to,all){
-  const dates=[];
-  for(let d=new Date(from+'T00:00:00'),e=new Date(to+'T00:00:00');d<=e&&dates.length<93;d.setDate(d.getDate()+1))dates.push(d.toLocaleDateString('en-CA'));
-  const sb=skuBrand(),g={};
-  for(const [k,r] of Object.entries(S.base[inv]))g[k]={brand:r.brand,sku:r.sku,bin:r.bin,run:r.qty,d:{}};
-  for(const e of S.log){
-    if(e.inv!==inv)continue;const k=key(e.sku,e.bin);
-    const o=g[k]||(g[k]={brand:sb[String(e.sku).trim().toUpperCase()]||'Unmapped SKU',sku:e.sku.trim(),bin:e.bin.trim(),run:0,d:{}});
-    const x=o.d[e.date]||(o.d[e.date]={in:0,rtv:0,out:0});
-    if(e.type==='Stock In')x.in+=e.qty;else if(e.type==='RTV IN')x.rtv+=e.qty;else x.out+=e.qty;
-  }
-  const h1=['Brand','SKU','Bin','Final Barcode'],h2=[...h1],rows=[];
-  for(const d of dates){h1.push(d,'','','','');h2.push('Opening Stock','Stock In','Stock Out','RTV IN','Closing Stock')}
-  for(const o of Object.values(g)){
-    let run=o.run;
-    for(const d in o.d)if(d<from){const x=o.d[d];run+=x.in+x.rtv-x.out}
-    if(!all&&!Object.keys(o.d).some(d=>d>=from&&d<=to))continue;
-    const row=[o.brand,o.sku,o.bin,o.sku+' '+o.bin];
-    for(const d of dates){const x=o.d[d]||{in:0,rtv:0,out:0},open=run,close=open+x.in+x.rtv-x.out;row.push(open,x.in,x.out,x.rtv,close);run=close}
-    rows.push(row);
-  }
-  rows.sort((a,b)=>(a[0]+a[1]+a[2]).localeCompare(b[0]+b[1]+b[2]));
-  return{aoa:[h1,h2,...rows],merges:dates.map((_,i)=>({s:{r:0,c:4+i*5},e:{r:0,c:8+i*5}}))};
-}
-function ledger(inv,from,to){
-  const sb=skuBrand(),g={},rows=[];
-  for(const e of S.log){
-    if(e.inv!==inv)continue;const k=key(e.sku,e.bin);
-    const o=g[k]||(g[k]={sku:e.sku.trim(),bin:e.bin.trim(),d:{}}),x=o.d[e.date]||(o.d[e.date]={in:0,rtv:0,out:0});
-    if(e.type==='Stock In')x.in+=e.qty;else if(e.type==='RTV IN')x.rtv+=e.qty;else x.out+=e.qty;
-  }
-  for(const [k,o] of Object.entries(g)){
-    const b=S.base[inv][k];let run=b?b.qty:0;
-    const brand=(b&&b.brand)||sb[o.sku.toUpperCase()]||'Unmapped SKU';
-    for(const d of Object.keys(o.d).sort()){
-      const x=o.d[d],open=run,close=open+x.in+x.rtv-x.out;run=close;
-      if(d>=from&&d<=to)rows.push({date:d,brand,sku:o.sku,bin:o.bin,open,in:x.in,rtv:x.rtv,out:x.out,close});
-    }
-  }
-  return rows.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.sku+a.bin<b.sku+b.bin?-1:1));
-}
-function ledgerTab(){
-  const inv=q.ledInv||INV[1],s=(q.led||'').toLowerCase();
-  const rows=ledger(inv,$('from').value,$('to').value).filter(r=>!s||(r.sku+' '+r.bin+' '+r.brand).toLowerCase().includes(s));
-  $('t-led').innerHTML=`<div class="card"><div class="row"><label>Inventory<select onchange="q.ledInv=this.value;$('sel').value=this.value;ledgerTab()">${INV.map(x=>`<option ${x===inv?'selected':''}>${x}</option>`).join('')}</select></label>
-  <label>Search SKU / Bin / Brand<input id="s-led" value="${esc(q.led||'')}" oninput="q.led=this.value;ledgerTab()"></label>
-  <small>${fmt(rows.length)} rows (sirf jis date par movement hui). Same date ki entries sum hain. Opening = us date se pehle ka closing. Poora data Export Excel mein milta hai.</small></div>
-  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Date</th><th>Brand</th><th>SKU</th><th>Bin</th><th>Final Barcode</th><th class="n">Opening</th><th class="n">Stock In</th><th class="n">RTV IN</th><th class="n">Stock Out</th><th class="n">Closing</th></tr></thead><tbody>
-  ${rows.slice(0,500).map(r=>`<tr class="${r.close<0?'neg':''}"><td>${r.date}</td><td>${esc(r.brand)}</td><td>${esc(r.sku)}</td><td>${esc(r.bin)}</td><td>${esc(r.sku+' '+r.bin)}</td><td class="n">${fmt(r.open)}</td><td class="n">${fmt(r.in)}</td><td class="n">${fmt(r.rtv)}</td><td class="n">${fmt(r.out)}</td><td class="n c">${fmt(r.close)}</td></tr>`).join('')}
-  </tbody></table></div>${rows.length>500?'<small>Pehle 500 rows dikh rahi hain.</small>':''}</div>`;
-  const i=$('s-led');if(i&&s){i.focus();i.setSelectionRange(s.length,s.length)}
-}
-function logTable(){
-  const rows=S.log.slice(-200).reverse();
-  $('log').innerHTML=`<table><thead><tr><th>Date</th><th>Inventory</th><th>Type</th><th>Final Barcode</th><th class="n">Qty</th><th>Bin Check</th><th></th></tr></thead><tbody>${rows.map(e=>{
-    const k=key(e.sku,e.bin),inBase=!!S.base[e.inv][k];
-    return`<tr><td>${e.date}</td><td>${e.inv}</td><td>${e.type}</td><td>${esc(e.sku+' '+e.bin)}</td><td class="n">${fmt(e.qty)}</td><td class="${inBase?'ok':'new'}">${inBase?'OK':'NEW BIN'}</td><td><button onclick="del(${e.id})">x</button></td></tr>`}).join('')}</tbody></table>`;
-}
-function render(){
-  if(tab==='entry')logTable();
-  if(tab==='df')invTable('DF Inventory','t-df');
-  if(tab==='in')invTable('India Inventory','t-in');
-  if(tab==='daily')daily();
-  if(tab==='led')ledgerTab();
-}
-function setTab(t){
-  tab=t;if(t==='df')$('sel').value=INV[0];if(t==='in')$('sel').value=INV[1];for(const [k] of TABS)$('t-'+k).classList.toggle('hide',k!==t);
-  [...$('tabs').children].forEach((b,i)=>b.classList.toggle('on',TABS[i][0]===t));render();
-}
-const TABS=[['entry','Entry'],['df','DF Inventory'],['in','India Inventory'],['daily','Daily Summary'],['led','Date-wise Ledger']];
-$('tabs').innerHTML=TABS.map(([k,l])=>`<button onclick="setTab('${k}')">${l}</button>`).join('');
-
-/* ---------- import / export ---------- */
-$('file').onchange=async ev=>{
-  const f=ev.target.files[0];if(!f)return;
-  const wb=XLSX.read(await f.arrayBuffer());let got=[];
-  for(const inv of INV){
-    const ws=wb.Sheets[inv];if(!ws)continue;
-    const a=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-    const hi=a.findIndex((r,i)=>i<20&&r.map(x=>String(x).trim().toLowerCase()).includes('sku')&&r.map(x=>String(x).trim().toLowerCase()).includes('bin'));
-    if(hi<0)continue;
-    const h=a[hi].map(x=>String(x).trim().toLowerCase()),ix=n=>h.indexOf(n);
-    const qi=[ix('closing stock'),ix('base stock'),ix('qty')].find(i=>i>=0);
-    const base={};
-    for(const r of a.slice(hi+1)){
-      const sku=String(r[ix('sku')]).trim(),bin=String(r[ix('bin')]).trim();if(!sku||!bin)continue;
-      const k=key(sku,bin),qty=Number(r[qi])||0;
-      if(base[k])base[k].qty+=qty;else base[k]={brand:ix('brand')>=0?String(r[ix('brand')]):'',sku,bin,qty};
-    }
-    S.base[inv]=base;got.push(`${inv}: ${fmt(Object.keys(base).length)} bins`);
-  }
-  if(!got.length){alert('DF Inventory / India Inventory sheet (SKU, Bin columns ke saath) nahi mili.');return}
-  if(confirm(got.join('\n')+'\n\nEntry log bhi clear karein? (naye mahine ke liye OK dabayein)'))S.log=[];
-  save();render();ev.target.value='';
-};
-function dailyTotals(inv,from,to){
-  const base=Object.values(S.base[inv]).reduce((a,r)=>a+r.qty,0),L=S.log.filter(e=>e.inv===inv),out=[];
-  let open=base+L.filter(e=>e.date<from).reduce((a,e)=>a+(e.type==='Stock Out'?-e.qty:e.qty),0);
-  for(let d=new Date(from+'T00:00:00'),end=new Date(to+'T00:00:00');d<=end&&out.length<93;d.setDate(d.getDate()+1)){
-    const ds=d.toLocaleDateString('en-CA'),x=L.filter(e=>e.date===ds),f=t=>x.filter(e=>e.type===t).reduce((a,e)=>a+e.qty,0);
-    const i=f('Stock In'),r=f('RTV IN'),o=f('Stock Out'),c=open+i+r-o;out.push({date:ds,open,in:i,rtv:r,out:o,close:c});open=c;
-  }
-  return out;
-}
-/* ---------- professional Excel export (selected inventory only) ---------- */
-function buildWorkbook(inv,from,to,all){
-  const wb=new ExcelJS.Workbook();wb.creator='VC Inventory';
-  const F='Arial',NAVY='FF1F3864',MID='FF2E75B6',LIGHT='FFD9E1F2',GREEN='FFE2EFDA';
-  const thin={style:'thin',color:{argb:'FFBFBFBF'}},bd={top:thin,left:thin,bottom:thin,right:thin};
-  const NUM='#,##0;[Red]-#,##0;"-"',DT='dd-mmm-yyyy',D=s=>new Date(s+'T00:00:00Z'),ISO=/^\d{4}-\d{2}-\d{2}$/;
-  const font=(o={})=>({name:F,size:10,...o}),fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}});
-  const head=(row,bg=NAVY)=>{row.eachCell(c=>{c.font=font({bold:true,color:{argb:'FFFFFFFF'}});c.fill=fill(bg);c.alignment={horizontal:'center',vertical:'middle',wrapText:true};c.border=bd});row.height=28};
-  const sheet=(name,t,widths,view)=>{
-    const ws=wb.addWorksheet(name,{views:[{showGridLines:false,...(view||{})}]});
-    ws.getCell('A1').value=t;ws.getCell('A1').font=font({size:16,bold:true,color:{argb:NAVY}});
-    ws.getCell('A2').value=`${inv}   |   Period: ${from} to ${to}`;ws.getCell('A2').font=font({size:9,italic:true,color:{argb:'FF595959'}});
-    widths.forEach((w,i)=>ws.getColumn(i+1).width=w);return ws;
-  };
-  const put=(ws,n,vals,fmts,bg)=>{const r=ws.getRow(n);vals.forEach((v,i)=>{const c=r.getCell(i+1);c.value=v;c.font=font();c.border=bd;if(fmts[i])c.numFmt=fmts[i];if(bg)c.fill=fill(bg)});return r};
-  const rows=compute(inv,from,to).sort((a,b)=>(a.brand+a.sku+a.bin).localeCompare(b.brand+b.sku+b.bin));
-  const tot=f=>rows.reduce((a,r)=>a+r[f],0),dt=dailyTotals(inv,from,to);
-
-  // 1. Summary
-  let ws=sheet('Summary',`${inv.toUpperCase()}  -  SUMMARY`,[34,16,16,16,16,16]);
-  ws.getRow(4).values=['Metric','Value'];head(ws.getRow(4));
-  [['Opening Stock',tot('open')],['Stock In',tot('in')],['RTV IN',tot('rtv')],['Stock Out',tot('out')],['Closing Stock',tot('close')],
-   ['Bins in master',rows.length],['New bins auto-added',rows.filter(r=>r.nw).length],
-   ['Entries posted',S.log.filter(e=>e.inv===inv&&e.date>=from&&e.date<=to).length]].forEach((r,i)=>{
-    const row=put(ws,5+i,r,[null,NUM],i===4?LIGHT:null);if(i===4)row.eachCell(c=>c.font=font({bold:true}));
-  });
-  ws.getCell('A15').value='Date-wise movement (same date ki entries sum)';ws.getCell('A15').font=font({size:12,bold:true,color:{argb:NAVY}});
-  ws.getRow(16).values=['Date','Opening Stock','Stock In','RTV IN','Stock Out','Closing Stock'];head(ws.getRow(16));
-  dt.forEach((d,i)=>put(ws,17+i,[D(d.date),d.open,d.in,d.rtv,d.out,d.close],[DT,NUM,NUM,NUM,NUM,NUM]).getCell(1).alignment={horizontal:'center'});
-
-  // 2. Stock Summary
-  ws=sheet('Stock Summary',`${inv.toUpperCase()}  -  STOCK SUMMARY`,[18,16,16,34,12,13,12,12,12,14,12],{state:'frozen',xSplit:4,ySplit:4});
-  ws.getRow(4).values=['Brand','SKU','Bin','Final Barcode','Base Stock','Opening Stock','Stock In','RTV IN','Stock Out','Closing Stock','Source'];head(ws.getRow(4));
-  const last=4+rows.length;
-  ws.getCell('D3').value='TOTAL';ws.getCell('D3').font=font({bold:true});ws.getCell('D3').alignment={horizontal:'right'};
-  ['base','open','in','rtv','out','close'].forEach((f,i)=>{const col='EFGHIJ'[i],c=ws.getCell(col+'3');
-    c.value={formula:`SUBTOTAL(109,${col}5:${col}${Math.max(last,5)})`,result:tot(f)};c.numFmt=NUM;c.font=font({bold:true});c.fill=fill(LIGHT);c.border=bd});
-  rows.forEach((r,i)=>put(ws,5+i,[r.brand,r.sku,r.bin,r.sku+' '+r.bin,r.base,r.open,r.in,r.rtv,r.out,r.close,r.nw?'Auto-added':'Master'],[null,null,null,null,NUM,NUM,NUM,NUM,NUM,NUM,null],r.nw?GREEN:null));
-  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(last,5),column:11}};
-
-  // 3. Daily Format (Sep style)
-  const f=dailyFormat(inv,from,to,all),n=f.aoa.length-2,nc=f.aoa[0].length;
-  ws=wb.addWorksheet('Daily Format',{views:[{state:'frozen',xSplit:4,ySplit:2,showGridLines:false}]});
-  for(let c=1;c<=nc;c++)ws.getColumn(c).width=c===1?18:c===2||c===3?15:c===4?32:11;
-  f.aoa[0].forEach((v,i)=>{ws.getCell(1,i+1).value=ISO.test(v)?D(v):v;if(ISO.test(v))ws.getCell(1,i+1).numFmt=DT});
-  f.aoa[1].forEach((v,i)=>ws.getCell(2,i+1).value=v);
-  for(let c=1;c<=4;c++)ws.mergeCells(1,c,2,c);
-  for(let c=5;c<=nc;c+=5){ws.mergeCells(1,c,1,c+4);}
-  head(ws.getRow(1));ws.getRow(1).height=22;
-  for(let c=5;c<=nc;c++)ws.getCell(1,c).fill=fill(Math.floor((c-5)/5)%2?MID:NAVY);
-  head(ws.getRow(2),LIGHT);ws.getRow(2).eachCell(c=>c.font=font({bold:true,color:{argb:NAVY}}));
-  for(let r=0;r<n;r++){const row=ws.getRow(3+r),src=f.aoa[2+r];
-    src.forEach((v,i)=>{const c=row.getCell(i+1);c.value=v;c.font=font(i>=4&&(i-4)%5===4?{bold:true}:{});c.border=bd;if(i>=4)c.numFmt=NUM})}
-  if(n>0)ws.autoFilter={from:{row:2,column:1},to:{row:2+n,column:4}};
-
-  // 4. Date-wise Ledger
-  const led=ledger(inv,from,to);
-  ws=sheet('Date-wise Ledger',`${inv.toUpperCase()}  -  DATE-WISE LEDGER`,[13,18,16,16,34,13,12,12,12,14],{state:'frozen',xSplit:0,ySplit:4});
-  ws.getRow(4).values=['Date','Brand','SKU','Bin','Final Barcode','Opening Stock','Stock In','RTV IN','Stock Out','Closing Stock'];head(ws.getRow(4));
-  led.forEach((r,i)=>put(ws,5+i,[D(r.date),r.brand,r.sku,r.bin,r.sku+' '+r.bin,r.open,r.in,r.rtv,r.out,r.close],[DT,null,null,null,null,NUM,NUM,NUM,NUM,NUM]));
-  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4+led.length,5),column:10}};
-
-  // 5. Entry Log
-  const el=S.log.filter(e=>e.inv===inv&&e.date>=from&&e.date<=to).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
-  ws=sheet('Entry Log',`${inv.toUpperCase()}  -  ENTRY LOG`,[13,12,16,16,34,10,14],{state:'frozen',xSplit:0,ySplit:4});
-  ws.getRow(4).values=['Date','Type','SKU','Bin','Final Barcode','Qty','Bin Check'];head(ws.getRow(4));
-  el.forEach((e,i)=>put(ws,5+i,[D(e.date),e.type,e.sku,e.bin,e.sku+' '+e.bin,e.qty,S.base[inv][key(e.sku,e.bin)]?'OK':'NEW BIN'],[DT,null,null,null,null,'#,##0',null]));
-  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4+el.length,5),column:7}};
-  return wb;
-}
-async function exportXlsx(){
-  const b=$('xbtn');b.textContent='Preparing...';
-  try{
-    const inv=$('sel').value,from=$('from').value,to=$('to').value;
-    const buf=await buildWorkbook(inv,from,to,$('dAll').value==='1').xlsx.writeBuffer();
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-    a.download=`VC_${inv.split(' ')[0]}_Inventory_${from}_to_${to}.xlsx`;a.click();
-  }catch(e){alert('Export fail: '+e.message)}finally{b.textContent='Export Excel'}
-}
-function resetAll(){if(confirm('Saara base aur log delete hoga. Pehle Export kar lein. Continue?')){S={base:{'DF Inventory':{},'India Inventory':{}},log:[]};save();render()}}
-
-/* ---------- init ---------- */
-const now=new Date().toLocaleDateString('en-CA');
-$('e-date').value=now;$('to').value=now;$('from').value=now.slice(0,8)+'01';
-$('e-inv').innerHTML=INV.map(x=>`<option>${x}</option>`).join('');$('e-inv').value=INV[1];$('e-type').innerHTML=TYPES.map(x=>`<option>${x}</option>`).join('');
-$('sel').innerHTML=INV.map(x=>`<option>${x}</option>`).join('');$('sel').value=INV[1];
-$('e-inv').onchange=()=>$('sel').value=$('e-inv').value;
-$('from').onchange=$('to').onchange=render;
-setTab('entry');cloudLoad();
+function save(){}
+var PW='',needPw=false,Qm=[],last=null;
+try{PW=localStorage.getItem('inv_pw')||''}catch(e){}
+async function api(path,body){
+  var o={headers:{'x-app-password':PW,'content-type':'application/json'}};
+  if(body){o.method='POST';o.body=JSON.stringify(body)}
+  var r=await fetch('/api/'+path,o),j=null;
+  try{j=await r.json()}catch(e){}
+  if(!r.ok){var er=new Error((j&&j.error)||('HTTP '+r.status));er.code=r.status;throw er}
+  return j}
+async function load(){
+  var d=await api('data');S={stock:{},tx:d.tx||[]};
+  (d.stock||[]).forEach(function(r){S.stock[sk(r.sku,r.bin)]=r})}
+async function flush(){
+  var q=Qm,bad=0;Qm=[];
+  for(var i=0;i<q.length;i+=300){var j=await api('move',{moves:q.slice(i,i+300)});bad+=(j.res||[]).filter(function(x){return !x[0]}).length}
+  await load();return bad}
+async function commit(){
+  try{var n=await flush();if(n)setMsg(n+' movement(s) were rejected by the server because stock had changed. Data refreshed.','err')}
+  catch(e){setMsg('Server error: '+e.message,'err');try{await load()}catch(x){}}}
+async function boot(){
+  try{await load();needPw=false}
+  catch(e){if(e.code===401){needPw=true;if(PW)setMsg('Wrong password.','err')}else setMsg('Cannot reach server: '+e.message,'err')}
+  draw()}
+function postT(sku,bin,to,q,ref,date){
+  var e=post(sku,bin,-q,'TRANSFER',ref||('to '+to),date,1);if(e)return e;
+  var a=last;post(sku,to,q,'TRANSFER',ref||('from '+bin),date,1);Qm.push([a,last]);return ''}
+function vLogin(){return '<div class="card"><label>Password<input type="password" id="pw"></label><div class="row" style="margin-top:10px"><button class="p" id="lb">Open</button></div>'+msgH()+'</div>'}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function p2(n){return n<10?'0'+n:''+n}
+function ds(t){var d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+var today=ds(Date.now());
+var TL={NEW:'New stock IN',IN:'New stock IN',RTV:'RTV stock IN',DISPATCH:'Dispatch OUT',OUT:'Dispatch OUT',DAMAGE:'Damage &amp; scrap OUT',TRANSFER:'Transfer',ADJUST:'Adjust'};
+function cat(t){return {NEW:'n',IN:'n',RTV:'r',DISPATCH:'d',OUT:'d',DAMAGE:'x'}[t]||'o'}
+function bk(t,p){if(p==='day')return ds(t);if(p==='month')return ds(t).slice(0,7);var d=new Date(t);d.setDate(d.getDate()-((d.getDay()+6)%7));return 'Week of '+ds(d.getTime())}
+function sk(s,b){return s+'||'+b}
+function fin(s,b){return s+'-'+b}
+function ts(date){return new Date(date+'T12:00:00').getTime()+S.tx.length}
+function post(sku,bin,d,type,ref,date,nq){
+  var k=sk(sku,bin),r=S.stock[k]||(S.stock[k]={sku:sku,bin:bin,qty:0});
+  if(r.qty+d<0)return 'Not enough stock in '+fin(sku,bin)+' (available '+r.qty+')';
+  r.qty+=d;last={t:ts(date),sku:sku,bin:bin,type:type,d:d,bal:r.qty,ref:ref||''};S.tx.push(last);if(!nq)Qm.push([last]);return ''}
+function norm(v){return String(v||'').trim().toUpperCase()}
+function setMsg(t,c){msg={t:t,c:c}}
+function doMove(f){
+  var type=f.type.value,sku=norm(f.sku.value),bin=norm(f.bin.value),q=parseInt(f.qty.value,10),date=f.date.value||today,ref=f.ref.value.trim();
+  if(!sku||!bin){return setMsg('Enter SKU and bin.','err')}
+  if(isNaN(q)||q<0||(type!=='ADJUST'&&q===0)){return setMsg('Enter a valid quantity.','err')}
+  var e='';
+  if(type==='NEW'||type==='RTV')e=post(sku,bin,q,type,ref,date);
+  else if(type==='DISPATCH'||type==='DAMAGE')e=post(sku,bin,-q,type,ref,date);
+  else if(type==='ADJUST'){var cur=(S.stock[sk(sku,bin)]||{qty:0}).qty;e=post(sku,bin,q-cur,'ADJUST',ref||'count',date)}
+  else{var to=norm(f.bin2.value);if(!to||to===bin)return setMsg('Enter a different destination bin.','err');
+    e=postT(sku,bin,to,q,ref,date)}
+  if(e)setMsg(e,'err');else{save();setMsg('Saved: '+type+' '+q+' of '+fin(sku,bin),'ok')}}
+function doImport(){
+  var lines=document.getElementById('imp').value.split(/\r?\n/),n=0,bad=0;
+  lines.forEach(function(l){if(!l.trim())return;var a=l.split(/[,\t;]/);var s=norm(a[0]),b=norm(a[1]),q=parseInt(a[2],10);
+    if(!s||!b||isNaN(q)||q<=0||s==='SKU'){if(s!=='SKU')bad++;return}
+    if(!post(s,b,q,'IN','import',today))n++;else bad++});
+  save();setMsg('Imported '+n+' rows'+(bad?', skipped '+bad:'')+'.',bad?'err':'ok')}
+function demo(){
+  var skus=['SKU-1001','SKU-1002','SKU-1003','SKU-1004','SKU-1005','SKU-1006'],bins=['A-01-01','A-01-02','B-02-01','B-02-02','C-03-01'],seed=7;
+  function r(){seed=(seed*9301+49297)%233280;return seed/233280}
+  var D=40,base=Date.now()-D*864e5;
+  skus.forEach(function(s,i){for(var j=0;j<3;j++){var b=bins[(i+j)%5];post(s,b,100+Math.floor(r()*200),'IN','opening',ds(base))}});
+  for(var d=1;d<=D;d++){var dt=ds(base+d*864e5);
+    for(var k=0;k<6;k++){var s=skus[Math.floor(r()*6)],b=bins[Math.floor(r()*5)],q=1+Math.floor(r()*40),x=r();
+      if(x<.3)post(s,b,q,'NEW','PO',dt);else if(x<.4)post(s,b,q,'RTV','RTV',dt);else if(x<.8)post(s,b,-q,'DISPATCH','SO',dt);else if(x<.85)post(s,b,-Math.ceil(q/4),'DAMAGE','damaged',dt);else{var b2=bins[Math.floor(r()*5)];if(b2!==b)postT(s,b,b2,q,'',dt)}}}
+  save();setMsg('Demo data loaded (40 days).','ok')}
+function resetAll(){
+  if(prompt('This deletes ALL stock and history for everyone. Type RESET to continue.')!=='RESET'){setMsg('Reset cancelled.','err');return}
+  return api('reset',{}).then(load).then(function(){setMsg('All data cleared.','ok')}).catch(function(e){setMsg('Reset failed: '+e.message,'err')})}
+function report(){
+  var R=Q.rep,txs=S.tx.slice().sort(function(a,b){return a.t-b.t}),run={},map={},from=R.from,to=R.to;
+  txs.forEach(function(x){
+    var g=R.g==='sku'?x.sku:R.g==='bin'?x.bin:fin(x.sku,x.bin);
+    run[g]=(run[g]||0)+x.d;var d=ds(x.t);if((from&&d<from)||(to&&d>to))return;
+    var b=bk(x.t,R.p),k=b+'\t'+g,e=map[k]||(map[k]={b:b,g:g,n:0,r:0,d:0,x:0,o:0,c:0});
+    e.c=run[g];e[cat(x.type)]+=x.d});
+  var rows=Object.keys(map).map(function(k){var e=map[k];e.op=e.c-e.n-e.r-e.d-e.x-e.o;return e});
+  rows.sort(function(a,b){return a.b<b.b?1:a.b>b.b?-1:a.g<b.g?-1:1});return rows}
+function opt(a,v){return a.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>'}).join('')}
+function msgH(){return '<div class="msg '+msg.c+'">'+esc(msg.t)+'</div>'}
+var bulk=null,bt='';
+function pd(s){s=String(s||'').trim();if(!s)return today;var m,r='';
+  if(m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/))r=m[1]+'-'+p2(+m[2])+'-'+p2(+m[3]);
+  else if(m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/))r=m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);
+  if(!r)return '';var d=new Date(r+'T12:00:00');return (isNaN(d.getTime())||ds(d.getTime())!==r)?'':r}
+function pt(s){s=norm(s);if(/^(NEW|IN|NEW STOCK|NEW STOCK IN)$/.test(s))return 'NEW';if(/^RTV/.test(s))return 'RTV';if(/^(DISPATCH|OUT|DISPATCH OUT)$/.test(s))return 'DISPATCH';if(/^(DAMAGE|SCRAP)/.test(s))return 'DAMAGE';if(s==='TRANSFER')return 'TRANSFER';if(s==='ADJUST')return 'ADJUST';return ''}
+function doBulk(text){
+  var rows=[],errs=[],failed=[],ln=0,ok=0;
+  text.split(/\r?\n/).forEach(function(l){ln++;if(!l.trim())return;var a=l.split(/[,\t;]/).map(function(x){return x.trim()});
+    if(norm(a[0])==='DATE')return;
+    var date=pd(a[0]),type=pt(a[1]),sku=norm(a[2]),bin=norm(a[3]),q=parseInt(a[4],10),to=norm(a[5]),ref=a[6]||'',e='';
+    if(!date)e='date not valid';else if(!type)e='type not recognised';else if(!sku||!bin)e='SKU or bin missing';
+    else if(isNaN(q)||q<0||(type!=='ADJUST'&&q===0))e='qty not valid';else if(type==='TRANSFER'&&(!to||to===bin))e='destination bin missing';
+    if(e){errs.push('Line '+ln+': '+e);failed.push(l)}else rows.push({date:date,type:type,sku:sku,bin:bin,q:q,to:to,ref:ref,ln:ln,raw:l,i:rows.length})});
+  rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.i-b.i});
+  rows.forEach(function(r){var e;
+    if(r.type==='NEW'||r.type==='RTV')e=post(r.sku,r.bin,r.q,r.type,r.ref,r.date);
+    else if(r.type==='DISPATCH'||r.type==='DAMAGE')e=post(r.sku,r.bin,-r.q,r.type,r.ref,r.date);
+    else if(r.type==='ADJUST'){var cur=(S.stock[sk(r.sku,r.bin)]||{qty:0}).qty;e=post(r.sku,r.bin,r.q-cur,'ADJUST',r.ref||'count',r.date)}
+    else e=postT(r.sku,r.bin,r.to,r.q,r.ref,r.date);
+    if(e){errs.push('Line '+r.ln+': '+e);failed.push(r.raw)}else ok++});
+  save();bulk={ok:ok,errs:errs};bt=failed.join('\n')}
+function vBulk(){
+  var h='<div class="card"><p style="margin-top:0">Upload many movements in one go. One line per movement:</p>'+
+  '<p style="font-family:Consolas,monospace;font-size:13px;margin:6px 0"><b>Date, Type, SKU, Bin, Qty, To bin, Reference</b></p>'+
+  '<div class="note">Date: YYYY-MM-DD or DD/MM/YYYY (blank means today). Type: NEW, RTV, DISPATCH, DAMAGE, TRANSFER or ADJUST. To bin is needed only for TRANSFER. Reference is optional. The same SKU and bin can appear any number of times on the same day, and each movement is reported on its own date.</div>'+
+  '<div class="row" style="margin:10px 0"><label>Choose a CSV file<input type="file" id="bf" accept=".csv,.tsv,.txt"></label></div>'+
+  '<label style="margin-bottom:10px">Or paste rows from Excel<textarea id="bt" placeholder="2026-12-01,NEW,SKU-1001,A-01-01,200,,PO-11&#10;2026-12-01,DISPATCH,SKU-1001,A-01-01,35,,SO-21&#10;01/12/2026,RTV,SKU-1001,A-01-01,5,,RTV-3&#10;2026-12-02,DAMAGE,SKU-1001,A-01-01,2,,broken&#10;2026-12-02,TRANSFER,SKU-1001,A-01-01,50,B-02-01">'+esc(bt)+'</textarea></label>'+
+  '<div class="row"><button class="p" id="bb">Upload movements</button></div>';
+  if(bulk){h+='<div class="msg '+(bulk.errs.length?'err':'ok')+'">Uploaded '+bulk.ok+' movements'+(bulk.errs.length?'. '+bulk.errs.length+' rows failed and are left in the box so you can fix them and upload again':'')+'.</div>';
+    if(bulk.errs.length)h+='<div class="note">'+bulk.errs.slice(0,15).map(esc).join('<br>')+(bulk.errs.length>15?'<br>and '+(bulk.errs.length-15)+' more':'')+'</div>'}
+  return h+'</div>'}
+function vStock(){
+  var q=Q.stock.toUpperCase(),all=Object.keys(S.stock).map(function(k){return S.stock[k]}).filter(function(r){return r.qty>0||true});
+  var units=0,skus={};all.forEach(function(r){units+=r.qty;if(r.qty>0)skus[r.sku]=1});
+  var rows=all.filter(function(r){return !q||fin(r.sku,r.bin).indexOf(q)>-1}).sort(function(a,b){return fin(a.sku,a.bin)<fin(b.sku,b.bin)?-1:1});
+  var h='<div class="kpi"><div><b>'+Object.keys(skus).length+'</b><span>SKUs in stock</span></div><div><b>'+all.length+'</b><span>SKU-bin records</span></div><div><b>'+units.toLocaleString()+'</b><span>Total units</span></div></div>';
+  h+='<div class="row" style="margin-bottom:10px"><label>Search SKU, bin or final bin<input id="q" value="'+esc(Q.stock)+'" placeholder="e.g. SKU-1001 or A-01"></label></div>';
+  h+='<div class="tw"><table><thead><tr><th>SKU</th><th>Bin</th><th>Final bin (SKU+Bin)</th><th class="n">Qty</th></tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="4">No stock yet. Add stock under Move stock, paste a list under Import, or load demo data.</td></tr>';
+  rows.slice(0,300).forEach(function(r){h+='<tr><td>'+esc(r.sku)+'</td><td>'+esc(r.bin)+'</td><td>'+esc(fin(r.sku,r.bin))+'</td><td class="n">'+r.qty.toLocaleString()+'</td></tr>'});
+  h+='</tbody></table></div>';
+  if(rows.length>300)h+='<div class="note">Showing first 300 of '+rows.length+' rows. Use search to narrow.</div>';
+  return h}
+function vMove(){
+  var h='<div class="card"><form id="mf" onsubmit="return false"><div class="row">'+
+  '<label>Action<select name="type" id="mt"><option value="NEW">New stock IN</option><option value="RTV">RTV stock IN</option><option value="DISPATCH">Dispatch OUT</option><option value="DAMAGE">Damage &amp; scrap OUT</option><option value="TRANSFER">Transfer bin to bin</option><option value="ADJUST">Adjust (set counted qty)</option></select></label>'+
+  '<label>SKU<input name="sku" autocomplete="off"></label><label>Bin (from)<input name="bin" autocomplete="off"></label>'+
+  '<label id="b2l" style="display:none">Bin (to)<input name="bin2" autocomplete="off"></label>'+
+  '<label>Qty<input name="qty" type="number" min="0" style="min-width:90px"></label>'+
+  '<label>Date<input name="date" type="date" value="'+today+'"></label><label>Reference<input name="ref" placeholder="PO / SO / RTV / reason"></label>'+
+  '<button class="p" id="mb">Save movement</button></div></form>'+msgH()+'</div>';
+  h+='<h3 style="margin:0 0 8px;font-size:15px">Recent movements</h3><div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>SKU</th><th>Bin</th><th>Final bin</th><th class="n">Change</th><th class="n">Balance</th><th>Ref</th></tr></thead><tbody>';
+  var last=S.tx.slice(-40).reverse();
+  if(!last.length)h+='<tr><td colspan="8">No movements yet.</td></tr>';
+  last.forEach(function(x){h+='<tr><td>'+ds(x.t)+'</td><td>'+(TL[x.type]||x.type)+'</td><td>'+esc(x.sku)+'</td><td>'+esc(x.bin)+'</td><td>'+esc(fin(x.sku,x.bin))+'</td><td class="n '+(x.d>0?'in':'out')+'">'+(x.d>0?'+':'')+x.d+'</td><td class="n">'+x.bal+'</td><td>'+esc(x.ref)+'</td></tr>'});
+  return h+'</tbody></table></div>'}
+function vRep(){
+  var R=Q.rep,rows=report(),gl={sku:'SKU',bin:'Bin',fin:'Final bin'}[R.g];
+  var h='<div class="card"><div class="row"><label>Period<select id="rp">'+opt([['day','Daily'],['week','Weekly'],['month','Monthly']],R.p)+'</select></label>'+
+  '<label>Group by<select id="rg">'+opt([['sku','SKU-wise'],['bin','Bin-wise'],['fin','SKU + Bin (final bin)']],R.g)+'</select></label>'+
+  '<label>From<input type="date" id="rf" value="'+R.from+'"></label><label>To<input type="date" id="rt" value="'+R.to+'"></label></div>'+
+  '<div class="note">Opening + IN − OUT ± transfer/adjust = Closing. Bin-wise reports show a transfer as minus at the source bin and plus at the destination bin. Every movement is counted on its own date, and a day can have any number of movements.</div></div>';
+  h+='<div class="tw"><table><thead><tr><th>Period</th><th>'+gl+'</th><th class="n">Opening</th><th class="n">New stock IN</th><th class="n">RTV stock IN</th><th class="n">Dispatch OUT</th><th class="n">Damage &amp; scrap OUT</th><th class="n">Transfer / adjust (net)</th><th class="n">Closing</th></tr></thead><tbody>';
+  if(!rows.length)h+='<tr><td colspan="8">No movements in this range.</td></tr>';
+  var ti=0,to=0;rows.forEach(function(e){ti+=e.n+e.r;to-=e.d+e.x});
+  rows.slice(0,500).forEach(function(e){h+='<tr><td>'+esc(e.b)+'</td><td>'+esc(e.g)+'</td><td class="n">'+e.op+'</td><td class="n in">'+(e.n?'+'+e.n:'0')+'</td><td class="n in">'+(e.r?'+'+e.r:'0')+'</td><td class="n out">'+(e.d?'−'+(-e.d):'0')+'</td><td class="n out">'+(e.x?'−'+(-e.x):'0')+'</td><td class="n">'+(e.o>0?'+'+e.o:e.o)+'</td><td class="n">'+e.c+'</td></tr>'});
+  h+='</tbody></table></div>';
+  if(rows.length)h+='<div class="note">Total In: '+ti.toLocaleString()+' · Total Out: '+to.toLocaleString()+(rows.length>500?' · Showing first 500 of '+rows.length+' rows; narrow the date range.':'')+'</div>';
+  return h}
+function vImp(){
+  return '<div class="card"><p style="margin-top:0">Paste opening stock, one line per record: <b>SKU, Bin, Qty</b> (comma, tab or semicolon separated). You can paste directly from Excel.</p>'+
+  '<textarea id="imp" placeholder="SKU-1001,A-01-01,120&#10;SKU-1002,B-02-01,45"></textarea><div class="row" style="margin-top:10px"><button class="p" id="ib">Import stock</button></div>'+msgH()+'</div>'+
+  '<div class="card"><div class="row"><button class="s" id="db">Load demo data</button><button class="s" id="rb">Reset all data</button></div>'+
+  '<div class="note">Data is saved in the shared Upstash database. Demo data and Reset change real data for everyone, so use them only while testing.</div></div>'}
+var views={stock:vStock,move:vMove,bulk:vBulk,rep:vRep,imp:vImp},names=[['stock','Stock'],['move','Move stock'],['bulk','Bulk upload'],['rep','Reports'],['imp','Import & demo']];
+async function go(t){tab=t;if(t!=='move'&&t!=='imp'&&t!=='bulk')msg={t:'',c:''};draw();if(t==='stock'||t==='rep'){try{await load();draw()}catch(e){}}}
+function draw(){
+  document.getElementById('nav').innerHTML=names.map(function(n){return '<button data-t="'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+n[1]+'</button>'}).join('');
+  document.getElementById('app').innerHTML=(needPw?vLogin():views[tab]());bind()}
+function $(i){return document.getElementById(i)}
+function bind(){
+  document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
+  if($('q'))$('q').oninput=function(){Q.stock=this.value;var pos=this.selectionStart;draw();var q=$('q');q.focus();q.setSelectionRange(pos,pos)};
+  if($('mb')){var f=$('mf');$('mt').onchange=function(){$('b2l').style.display=this.value==='TRANSFER'?'flex':'none'};
+    $('mb').onclick=async function(){var t=f.type.value;doMove(f);var keep={t:t};await commit();draw();$('mt').value=keep.t;$('mt').onchange()}}
+  if($('ib'))$('ib').onclick=async function(){doImport();await commit();draw()};
+  if($('lb'))$('lb').onclick=async function(){PW=$('pw').value;try{localStorage.setItem('inv_pw',PW)}catch(e){}setMsg('','');await boot()};
+  if($('bb'))$('bb').onclick=async function(){doBulk($('bt').value);await commit();draw()};
+  if($('bf'))$('bf').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){$('bt').value=rd.result};rd.readAsText(f)};
+  if($('db'))$('db').onclick=async function(){demo();await commit();draw()};
+  if($('rb'))$('rb').onclick=async function(){await resetAll();draw()};
+  if($('rp')){$('rp').onchange=function(){Q.rep.p=this.value;draw()};$('rg').onchange=function(){Q.rep.g=this.value;draw()};
+    $('rf').onchange=function(){Q.rep.from=this.value;draw()};$('rt').onchange=function(){Q.rep.to=this.value;draw()}}}
+boot();
 </script>
 </body>
 </html>

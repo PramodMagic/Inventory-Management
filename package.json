@@ -1,0 +1,9 @@
+{
+  "name": "warehouse-inventory-tool",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Warehouse inventory tool with Upstash Redis backend on Vercel",
+  "dependencies": {
+    "@upstash/redis": "^1.34.0"
+  }
+}
