@@ -50,13 +50,13 @@ tr:last-child td{border-bottom:0}
 </style>
 </head>
 <body>
-<header><div><h1>Warehouse Inventory</h1><div class="sub">SKU &middot; Bin &middot; Final bin &middot; Qty, with day, week and month movement reports</div></div><button class="s" id="rf" style="color:#eaf3ee;border-color:#6d8a7c">Refresh</button></header>
+<header><div><h1>Warehouse Inventory</h1><div class="sub">SKU &middot; Bin &middot; Final bin &middot; Qty, with day, week and month movement reports</div></div><div class="row" style="align-items:center"><span class="sub" id="who"></span><button class="s" id="rf" style="color:#eaf3ee;border-color:#6d8a7c">Refresh</button><button class="s" id="so" style="color:#eaf3ee;border-color:#6d8a7c">Sign out</button></div></header>
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-var S={stock:{},tx:[]},tab='stock',msg={t:'',c:''},PW='',needPw=false,Qm=[],last=null,pv=null;
-try{PW=localStorage.getItem('inv_pw')||''}catch(e){}
-var Q={q:'',asof:'',act:'NEW',bt:'',ref:'',f:{sku:'',bin:'',to:'',qty:'',ref:''},rep:{p:'day',g:'sku',from:'',to:''}};
+var S={stock:{},tx:[]},tab='stock',msg={t:'',c:''},PW='',US='',UL=[],needPw=false,Qm=[],last=null,pv=null;
+try{PW=localStorage.getItem('inv_pw')||'';US=localStorage.getItem('inv_user')||''}catch(e){}
+var Q={q:'',asof:'',act:'NEW',bt:'',ref:'',f:{sku:'',bin:'',to:'',qty:'',ref:''},rep:{type:'user',from:'',to:'',act:'ALL',user:'',p:'day',g:'sku',asof:'',res:null}};
 var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}),tf=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
 var ds=t=>fmt.format(t),today=()=>ds(Date.now());
 var ACT={NEW:['New stock IN'],RTV:['RTV stock IN'],DISPATCH:['Dispatch OUT'],DAMAGE:['Damage &amp; scrap OUT'],TRANSFER:['Transfer bin to bin'],ADJUST:['Adjust to counted qty']};
@@ -73,13 +73,13 @@ function dl(name,rows){var c=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""
 
 /* ---------- server ---------- */
 async function api(path,body){
-  var o={headers:{'x-app-password':PW,'content-type':'application/json'}};
+  var o={headers:{'x-app-password':PW,'x-user':encodeURIComponent(US),'content-type':'application/json'}};
   if(body){o.method='POST';o.body=JSON.stringify(body)}
   var r=await fetch('/api/'+path,o),j=null;
   try{j=await r.json()}catch(e){}
   if(!r.ok){var er=new Error((j&&j.error)||('HTTP '+r.status));er.code=r.status;throw er}
   return j}
-async function load(){var d=await api('data');S={stock:{},tx:d.tx||[]};(d.stock||[]).forEach(r=>{S.stock[sk(r.sku,r.bin)]=r})}
+async function load(){var d=await api('data');S={stock:{},tx:d.recent||[]};US=d.user||US;UL=d.users||[];(d.stock||[]).forEach(r=>{S.stock[sk(r.sku,r.bin)]=r})}
 async function flush(){var q=Qm,bad=0;Qm=[];
   for(var i=0;i<q.length;i+=300){var j=await api('move',{moves:q.slice(i,i+300)});bad+=(j.res||[]).filter(x=>!x[0]).length}
   await load();return bad}
@@ -88,7 +88,7 @@ async function commit(){
   catch(e){setMsg('Server error: '+e.message,'err');try{await load()}catch(x){}}}
 async function boot(){
   try{await load();needPw=false}
-  catch(e){if(e.code===401){needPw=true;if(PW)setMsg('Wrong password.','err')}else setMsg('Cannot reach server: '+e.message,'err')}
+  catch(e){if(e.code===401){needPw=true;if(PW)setMsg('Wrong user or password.','err')}else setMsg('Cannot reach server: '+e.message,'err')}
   draw()}
 
 /* ---------- stock logic (date and time are added automatically) ---------- */
@@ -121,26 +121,25 @@ function enrich(a,rows){var out=a==='DISPATCH'||a==='DAMAGE'||a==='TRANSFER';
   return rows.map(r=>{var cur=(S.stock[sk(r.sku,r.bin)]||{qty:0}).qty;r.cur=cur;r.after=a==='ADJUST'?r.q:out?cur-r.q:cur+r.q;r.bad=r.after<0?'Short: only '+cur+' available':'';return r})}
 
 /* ---------- reports ---------- */
-function bk(t,p){var d=ds(t);if(p==='day')return d;if(p==='month')return d.slice(0,7);
-  var a=d.split('-'),u=new Date(Date.UTC(+a[0],+a[1]-1,+a[2]));u.setUTCDate(u.getUTCDate()-((u.getUTCDay()+6)%7));return 'Week of '+u.toISOString().slice(0,10)}
-function report(){var R=Q.rep,run={},map={};
-  S.tx.slice().sort((a,b)=>a.t-b.t).forEach(x=>{
-    var g=R.g==='sku'?x.sku:R.g==='bin'?x.bin:fin(x.sku,x.bin),d=ds(x.t);run[g]=(run[g]||0)+x.d;
-    if((R.from&&d<R.from)||(R.to&&d>R.to))return;
-    var b=bk(x.t,R.p),k=b+'\t'+g,e=map[k]||(map[k]={b:b,g:g,n:0,r:0,d:0,x:0,o:0,c:0});e.c=run[g];e[cat(x.type)]+=x.d});
-  return Object.keys(map).map(k=>{var e=map[k];e.op=e.c-e.n-e.r-e.d-e.x-e.o;return e}).sort((a,b)=>a.b<b.b?1:a.b>b.b?-1:a.g<b.g?-1:1)}
-function stockRows(all){var q=Q.q.toUpperCase(),d=Q.asof||today(),rows;
-  if(d>=today())rows=Object.keys(S.stock).map(k=>S.stock[k]);
-  else{var m={};S.tx.forEach(x=>{if(ds(x.t)<=d){var k=sk(x.sku,x.bin);(m[k]=m[k]||{sku:x.sku,bin:x.bin,qty:0}).qty+=x.d}});rows=Object.keys(m).map(k=>m[k])}
-  return rows.filter(r=>r.qty!==0&&(all||!q||fin(r.sku,r.bin).indexOf(q)>-1)).sort((a,b)=>fin(a.sku,a.bin)<fin(b.sku,b.bin)?-1:1)}
+function stockRows(all){var q=Q.q.toUpperCase();
+  return Object.keys(S.stock).map(k=>S.stock[k]).filter(r=>r.qty!==0&&(all||!q||fin(r.sku,r.bin).indexOf(q)>-1)).sort((a,b)=>fin(a.sku,a.bin)<fin(b.sku,b.bin)?-1:1)}
+function xl(name,head,rows){var a=[head].concat(rows);
+  if(!window.XLSX){dl(name+'.csv',a);return}
+  var ws=XLSX.utils.aoa_to_sheet(a),wb=XLSX.utils.book_new();
+  ws['!cols']=head.map((h,i)=>({wch:Math.min(40,rows.slice(0,300).reduce((m,r)=>Math.max(m,String(r[i]).length),String(h).length)+2)}));
+  XLSX.utils.book_append_sheet(wb,ws,'Report');XLSX.writeFile(wb,name+'.xlsx')}
+async function runRep(){var R=Q.rep,b={type:R.type,from:R.from||today(),to:R.to||today(),act:R.act,user:R.user,p:R.p,g:R.g,asof:R.asof||today()};
+  try{var r=await api('report',b);r.name=R.type+'-'+(R.type==='stock'?b.asof:b.from+(b.to!==b.from?'-to-'+b.to:''));R.res=r;
+    setMsg(r.truncated?'Showing the first '+nf(r.rows.length)+' of '+nf(r.total)+' rows. Narrow the date range to get everything.':'');return r}
+  catch(e){R.res=null;setMsg(e.message,'err');return null}}
 
 /* ---------- views ---------- */
 function stockTbl(){var r=stockRows();
   return tbl([['SKU'],['Bin'],['Final bin (SKU+Bin)'],['Qty',1]],r.slice(0,300).map(x=>'<tr>'+cl(esc(x.sku))+cl(esc(x.bin))+cl(esc(fin(x.sku,x.bin)))+cl(nf(x.qty),'n')+'</tr>'))+(r.length>300?'<div class="note">Showing 300 of '+r.length+' rows. Search or export to see all.</div>':'')}
-function vStock(){var all=stockRows(1),u=0,s={};all.forEach(r=>{u+=r.qty;s[r.sku]=1});var d=Q.asof||today();
-  return '<div class="kpis"><div class="kpi"><b>'+Object.keys(s).length+'</b><span>SKUs in stock</span></div><div class="kpi"><b>'+all.length+'</b><span>SKU + bin records</span></div><div class="kpi"><b>'+nf(u)+'</b><span>Total units on '+d+'</span></div></div>'+
-  '<div class="card"><div class="row"><label>Stock as on date<input type="date" id="ao" max="'+today()+'" value="'+d+'"></label><label>Search SKU or bin<input id="q" value="'+esc(Q.q)+'" placeholder="e.g. SKU-1001 or A-01"></label><button class="s" id="ex">Export CSV</button></div>'+
-  '<div class="note">Pick any past date to see the exact stock at the end of that day. It is calculated from all movements, so it is correct for any date.</div><div id="st">'+stockTbl()+'</div></div>'}
+function vStock(){var all=stockRows(1),u=0,s={};all.forEach(r=>{u+=r.qty;s[r.sku]=1});
+  return '<div class="kpis"><div class="kpi"><b>'+Object.keys(s).length+'</b><span>SKUs in stock</span></div><div class="kpi"><b>'+all.length+'</b><span>SKU + bin records</span></div><div class="kpi"><b>'+nf(u)+'</b><span>Total units now</span></div></div>'+
+  '<div class="card"><div class="row"><label>Search SKU or bin<input id="q" value="'+esc(Q.q)+'" placeholder="e.g. SKU-1001 or A-01"></label><button class="s" id="ex">Download Excel</button></div>'+
+  '<div class="note">Current stock. For stock on any past date, use Reports and choose Stock as on date.</div><div id="st">'+stockTbl()+'</div></div>'}
 function vPrev(){var a=Q.act,T=a==='TRANSFER',ok=pv.rows.filter(r=>!r.bad),h='<div class="card"><h3>Review before saving: '+ACT[a][0]+'</h3><div class="note">'+pv.n+' valid rows read'+(pv.merged?'. '+pv.merged+' duplicate rows were merged by adding their quantities':'')+'.</div>';
   if(pv.errs.length)h+='<div class="msg err" style="margin-top:8px">'+pv.errs.slice(0,10).map(esc).join('<br>')+(pv.errs.length>10?'<br>and '+(pv.errs.length-10)+' more':'')+'<br>These lines will be skipped.</div>';
   h+=tbl([['SKU'],['Bin']].concat(T?[['To bin']]:[]).concat([[a==='ADJUST'?'Counted qty':'Qty',1],['Current',1],['After',1],['Status']]),
@@ -159,33 +158,40 @@ function vMove(){var a=Q.act,T=a==='TRANSFER',A=a==='ADJUST',f=Q.f,fm=T?'SKU, Fr
   '<label>Or paste rows from Excel<textarea id="bt" placeholder="'+(T?'SKU-1001,A-01-01,B-02-01,50':A?'SKU-1001,A-01-01,120':'SKU-1001,A-01-01,50')+'&#10;SKU-1002,A-01-02,'+(T?'C-03-01,':'')+'30">'+esc(Q.bt)+'</textarea></label>'+
   '<label>Reference for all rows (optional)<input id="br" value="'+esc(Q.ref)+'"></label><div><button class="p" id="pvb">Review upload</button></div></div></div></div>';
   var tx=S.tx.slice(-30).reverse();
-  return h+'<h3 style="margin:22px 0 0">Recent movements</h3>'+tbl([['Date and time'],['Action'],['SKU'],['Bin'],['Final bin'],['Change',1],['Balance',1],['Reference']],
-    tx.map(x=>'<tr>'+cl(ds(x.t)+' '+tf.format(x.t))+cl(TL[x.type]||x.type)+cl(esc(x.sku))+cl(esc(x.bin))+cl(esc(fin(x.sku,x.bin)))+cl((x.d>0?'+':'')+x.d,'n '+(x.d>0?'in':'out'))+cl(nf(x.bal),'n')+cl(esc(x.ref))+'</tr>'))}
+  return h+'<h3 style="margin:22px 0 0">Recent movements</h3>'+tbl([['Date and time'],['Action'],['User'],['SKU'],['Bin'],['Final bin'],['Change',1],['Balance',1],['Reference']],
+    tx.map(x=>'<tr>'+cl(ds(x.t)+' '+tf.format(x.t))+cl(TL[x.type]||x.type)+cl(esc(x.u||'-'))+cl(esc(x.sku))+cl(esc(x.bin))+cl(esc(fin(x.sku,x.bin)))+cl((x.d>0?'+':'')+x.d,'n '+(x.d>0?'in':'out'))+cl(nf(x.bal),'n')+cl(esc(x.ref))+'</tr>'))}
 function opt(a,v){return a.map(x=>'<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>').join('')}
-function vRep(){var R=Q.rep,rows=report(),g={sku:'SKU',bin:'Bin',fin:'Final bin'}[R.g],ti=0,to=0;rows.forEach(e=>{ti+=e.n+e.r;to-=e.d+e.x});
-  var sg=v=>v>0?'+'+nf(v):nf(v);
-  return '<div class="card"><div class="row"><label>Period<select id="rp">'+opt([['day','Daily'],['week','Weekly'],['month','Monthly']],R.p)+'</select></label>'+
-  '<label>Group by<select id="rg">'+opt([['sku','SKU-wise'],['bin','Bin-wise'],['fin','SKU + Bin (final bin)']],R.g)+'</select></label>'+
-  '<label>From<input type="date" id="rf1" value="'+R.from+'"></label><label>To<input type="date" id="rt" value="'+R.to+'"></label><button class="s" id="ex2">Export CSV</button></div>'+
-  '<div class="note">Opening + IN &minus; OUT &plusmn; transfer/adjust = Closing. Every movement is counted on the day it happened, and a day can have any number of movements.</div>'+
-  tbl([['Period'],[g],['Opening',1],['New stock IN',1],['RTV stock IN',1],['Dispatch OUT',1],['Damage &amp; scrap OUT',1],['Transfer / adjust',1],['Closing',1]],
-    rows.slice(0,500).map(e=>'<tr>'+cl(esc(e.b))+cl(esc(e.g))+cl(nf(e.op),'n')+cl(e.n?'+'+nf(e.n):'0','n in')+cl(e.r?'+'+nf(e.r):'0','n in')+cl(e.d?'&minus;'+nf(-e.d):'0','n out')+cl(e.x?'&minus;'+nf(-e.x):'0','n out')+cl(sg(e.o),'n')+cl('<b>'+nf(e.c)+'</b>','n')+'</tr>'))+
-  (rows.length?'<div class="note">Total IN: '+nf(ti)+' &middot; Total OUT: '+nf(to)+(rows.length>500?' &middot; Showing first 500 of '+rows.length+' rows. Narrow the date range or export.':'')+'</div>':'')+'</div>'}
-var vLogin=()=>'<div class="card" style="max-width:380px;margin:40px auto"><h3>Sign in</h3><div class="stack"><label>Password<input type="password" id="pw"></label><div><button class="p" id="lb">Open</button></div></div></div>';
+function vRep(){var R=Q.rep,t=R.type,td=today(),
+  T=[['user','User activity (who did what)'],['detail','Movement detail (every entry)'],['summary','Movement summary (opening, in, out, closing)'],['stock','Stock as on date']],
+  hint={user:'One row per date, user and action with entries, total qty and SKUs. Example: set From and To to today and Action to RTV stock IN to see who received how much.',
+    detail:'Every single entry with date, time, user, SKU, bin, quantity and reference.',summary:'Opening, each action, and closing per period, by SKU, bin or final bin. Closing is correct for any past date.',stock:'SKU, bin and qty at the end of the chosen day, calculated from all movements.'}[t],
+  h='<div class="card"><div class="row"><label>Report<select id="rt0">'+opt(T,t)+'</select></label>';
+  if(t==='stock')h+='<label>As on date<input type="date" data-r="asof" max="'+td+'" value="'+(R.asof||td)+'"></label>';
+  else{h+='<label>From<input type="date" data-r="from" value="'+(R.from||td)+'"></label><label>To<input type="date" data-r="to" value="'+(R.to||td)+'"></label>';
+    if(t==='summary')h+='<label>Period<select data-r="p">'+opt([['day','Daily'],['week','Weekly'],['month','Monthly']],R.p)+'</select></label><label>Group by<select data-r="g">'+opt([['sku','SKU-wise'],['bin','Bin-wise'],['fin','SKU + Bin (final bin)']],R.g)+'</select></label>';
+    else h+='<label>Action<select data-r="act">'+opt([['ALL','All actions']].concat(Object.keys(ACT).map(k=>[k,ACT[k][0]])),R.act)+'</select></label>'+
+      '<label>User'+(UL.length?'<select data-r="user">'+opt([['','All users']].concat(UL.map(u=>[esc(u),esc(u)])),R.user)+'</select>':'<input data-r="user" value="'+esc(R.user)+'" placeholder="All users">')+'</label>'}
+  h+='<button class="p" id="rs">Show report</button><button class="s" id="rx">Download Excel</button></div><div class="note">'+hint+'</div></div>';
+  var r=R.res;
+  if(r){var num=r.rows[0]?r.rows[0].map(v=>typeof v==='number'):[];
+    h+='<div class="card"><h3>'+esc(r.title)+'</h3><div class="note">'+nf(r.total)+' rows'+(r.total>200?'. The preview shows the first 200; the Excel file has all rows.':'')+'</div>'+
+    tbl(r.head.map((x,i)=>[esc(x),num[i]]),r.rows.slice(0,200).map(row=>'<tr>'+row.map((v,i)=>cl(typeof v==='number'?nf(v):esc(v),num[i]?'n':'')).join('')+'</tr>'))+'</div>'}
+  return h}
+var vLogin=()=>'<div class="card" style="max-width:380px;margin:40px auto"><h3>Sign in</h3><div class="stack"><label>User name<input id="un" value="'+esc(US)+'" autocomplete="username"></label><label>Password<input type="password" id="pw"></label><div><button class="p" id="lb">Open</button></div></div></div>';
 var views={stock:vStock,move:vMove,rep:vRep},names=[['stock','Stock'],['move','Move stock'],['rep','Reports']];
 async function go(t){tab=t;pv=null;msg={t:'',c:''};draw();if(t!=='move'){try{await load();draw()}catch(e){}}}
 function draw(){
   $('nav').innerHTML=names.map(n=>'<button data-t="'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+n[1]+'</button>').join('');
-  $('app').innerHTML=needPw?msgH()+vLogin():msgH()+views[tab]();bind()}
+  $('who').textContent=US&&!needPw?'Signed in as '+US:'';$('app').innerHTML=needPw?msgH()+vLogin():msgH()+views[tab]();bind()}
 function on(id,ev,fn){var e=$(id);if(e)e[ev]=fn}
 function bind(){
   document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
   document.querySelectorAll('[data-f]').forEach(el=>el.oninput=()=>{Q.f[el.dataset.f]=el.value});
   on('rf','onclick',async()=>{try{await load();setMsg('Data refreshed.','ok')}catch(e){setMsg(e.message,'err')}draw()});
-  on('lb','onclick',async()=>{PW=$('pw').value;try{localStorage.setItem('inv_pw',PW)}catch(e){}setMsg('');await boot()});
+  on('lb','onclick',async()=>{US=$('un').value.trim();PW=$('pw').value;try{localStorage.setItem('inv_pw',PW);localStorage.setItem('inv_user',US)}catch(e){}setMsg('');await boot()});
   on('q','oninput',function(){Q.q=this.value;$('st').innerHTML=stockTbl()});
-  on('ao','onchange',function(){Q.asof=this.value;draw()});
-  on('ex','onclick',()=>dl('stock-'+(Q.asof||today())+'.csv',[['SKU','Bin','Final bin','Qty']].concat(stockRows().map(r=>[r.sku,r.bin,fin(r.sku,r.bin),r.qty]))));
+
+  on('ex','onclick',()=>xl('stock-'+today(),['SKU','Bin','Final bin','Qty'],stockRows().map(r=>[r.sku,r.bin,fin(r.sku,r.bin),r.qty])));
   on('act','onchange',function(){Q.act=this.value;pv=null;draw()});
   on('bt','oninput',function(){Q.bt=this.value});on('br','oninput',function(){Q.ref=this.value});
   on('sb','onclick',async()=>{var a=Q.act,f=Q.f,r={sku:norm(f.sku),bin:norm(f.bin),to:norm(f.to),q:f.qty===''?NaN:Number(f.qty)},e=chk(a,r)||apply(a,r,f.ref.trim());
@@ -204,9 +210,11 @@ function bind(){
         put(rows.map(r=>r.slice(0,4).map(x=>String(x).replace(/[,;\t\r\n]/g,' ').trim()).join(',')).filter(l=>l.replace(/,/g,'')).join('\n'))}
       catch(e){alert('Could not read this Excel file: '+e.message)}};
     isX?rd.readAsArrayBuffer(f):rd.readAsText(f)});
-  on('rp','onchange',function(){Q.rep.p=this.value;draw()});on('rg','onchange',function(){Q.rep.g=this.value;draw()});
-  on('rf1','onchange',function(){Q.rep.from=this.value;draw()});on('rt','onchange',function(){Q.rep.to=this.value;draw()});
-  on('ex2','onclick',()=>dl('movement-report.csv',[['Period','Group','Opening','New stock IN','RTV stock IN','Dispatch OUT','Damage and scrap OUT','Transfer/adjust','Closing']].concat(report().map(e=>[e.b,e.g,e.op,e.n,e.r,-e.d,-e.x,e.o,e.c]))))}
+  on('so','onclick',()=>{PW='';try{localStorage.removeItem('inv_pw')}catch(e){}S={stock:{},tx:[]};needPw=true;setMsg('');draw()});
+  on('rt0','onchange',function(){Q.rep.type=this.value;Q.rep.res=null;draw()});
+  document.querySelectorAll('[data-r]').forEach(el=>el.onchange=()=>{Q.rep[el.dataset.r]=el.value});
+  on('rs','onclick',async()=>{await runRep();draw()});
+  on('rx','onclick',async()=>{var r=await runRep();if(r)xl(r.name,r.head,r.rows);draw()})}
 boot();
 </script>
 </body>

@@ -20,18 +20,19 @@ const SCRIPT = [
 
 const TYPES = ['NEW', 'RTV', 'DISPATCH', 'DAMAGE', 'TRANSFER', 'ADJUST', 'IN', 'OUT'];
 
-function clean(x) {
+function clean(x, u) {
   if (
     !x || typeof x.sku !== 'string' || typeof x.bin !== 'string' || !x.sku || !x.bin ||
     x.sku.includes('||') || x.bin.includes('||') ||
     !Number.isInteger(x.d) || !Number.isFinite(x.t) || !TYPES.includes(x.type)
   ) throw new Error('Invalid movement');
-  return { t: x.t, sku: x.sku.slice(0, 60), bin: x.bin.slice(0, 60), type: x.type, d: x.d, ref: String(x.ref || '').slice(0, 100) };
+  return { t: x.t, sku: x.sku.slice(0, 60), bin: x.bin.slice(0, 60), type: x.type, d: x.d, ref: String(x.ref || '').slice(0, 100), u: u };
 }
 
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  if (!auth(req, res)) return;
+  const user = auth(req, res);
+  if (!user) return;
   try {
     const moves = req.body && req.body.moves;
     if (!Array.isArray(moves) || moves.length < 1 || moves.length > 500) {
@@ -40,8 +41,8 @@ module.exports = async (req, res) => {
     const p = redis.pipeline();
     for (const m of moves) {
       if (!Array.isArray(m) || m.length < 1 || m.length > 2) throw new Error('Invalid movement');
-      const a = clean(m[0]);
-      const b = m[1] ? clean(m[1]) : null;
+      const a = clean(m[0], user);
+      const b = m[1] ? clean(m[1], user) : null;
       if (b && !(a.d < 0 && b.d === -a.d)) throw new Error('Invalid transfer');
       p.eval(
         SCRIPT,
