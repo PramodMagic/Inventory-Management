@@ -22,7 +22,7 @@ Option B: upstash.com par Redis DB banao, REST URL aur REST TOKEN copy karo, Ver
 
 ## 4. Password (recommended)
 Vercel env var APP_PASSWORD set karo. App khulte hi ye password maangega.
-Reset button chalane ke liye ALLOW_RESET=true set karna padega (default band).
+Reset API (api/reset) default band hai; chalana ho to ALLOW_RESET=true set karo.
 
 ## 5. Redeploy
 Env vars add karne ke baad Deployments > Redeploy.

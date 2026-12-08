@@ -2,54 +2,76 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Warehouse Inventory Tool</title>
-<meta name="claude:search" content="Warehouse inventory management tool. Track stock by SKU, bin and final bin (SKU plus bin) with quantity, record receipts, dispatches, transfers and adjustments, and see day, week and month movement reports by SKU, bin or SKU-bin. Resembles a simple WMS stock ledger.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Warehouse Inventory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#f6f7f5;--card:#fff;--fg:#1b2420;--mut:#66726b;--bd:#d9dfda;--acc:#1f6f54;--accfg:#fff;--in:#1f7a4d;--out:#b3402a;--hd:#eaeee9;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141a17;--card:#1c2420;--fg:#e8eee9;--mut:#93a39a;--bd:#2f3b35;--acc:#4fc596;--accfg:#0b1a13;--in:#58c98d;--out:#f08a72;--hd:#242e29}}
-:root[data-theme="dark"]{--bg:#141a17;--card:#1c2420;--fg:#e8eee9;--mut:#93a39a;--bd:#2f3b35;--acc:#4fc596;--accfg:#0b1a13;--in:#58c98d;--out:#f08a72;--hd:#242e29}
+:root{--bg:#f3f5f4;--card:#fff;--fg:#17211c;--mut:#65726b;--bd:#dbe1dd;--acc:#17624a;--accfg:#fff;--in:#17764a;--out:#b23b27;--hd:#eef2ef;--top:#10241c}
+@media (prefers-color-scheme:dark){:root{--bg:#121815;--card:#1a221e;--fg:#e8eee9;--mut:#93a39a;--bd:#2c3832;--acc:#4fc596;--accfg:#0b1a13;--in:#58c98d;--out:#f08a72;--hd:#222c27;--top:#0c1512}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-header{padding:16px 20px 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px}
-h1{font-size:22px;margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:700}
-.sub{color:var(--mut);font-size:13px}
-nav{display:flex;gap:4px;padding:12px 20px 0;border-bottom:1px solid var(--bd);overflow-x:auto}
-nav button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;font:inherit;color:var(--mut);cursor:pointer;white-space:nowrap}
-nav button.on{color:var(--fg);border-color:var(--acc);font-weight:600}
-main{padding:18px 20px 40px;max-width:1100px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:16px}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
-input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:7px 9px;min-width:120px}
-textarea{width:100%;min-height:120px;font-family:Consolas,monospace;font-size:13px}
-button.p,button.s{font:inherit;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--acc)}
-button.p{background:var(--acc);color:var(--accfg);font-weight:600}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+header{background:var(--top);color:#eaf3ee;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+.sub{font-size:12px;opacity:.7}
+nav{background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:2px;padding:0 20px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 16px;font:inherit;font-weight:500;color:var(--mut);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--fg);border-color:var(--acc);font-weight:700}
+main{padding:20px 24px 48px;max-width:1240px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h3{margin:0 0 4px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.grid .card{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.grow{flex:1;min-width:240px}
+label{display:flex;flex-direction:column;font-size:12px;font-weight:600;color:var(--mut);gap:4px}
+input,select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:8px 10px;min-width:130px}
+form,.stack{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+textarea{width:100%;min-height:130px;font-family:Consolas,monospace;font-size:13px}
+button.p,button.s{font:inherit;font-weight:600;border-radius:7px;padding:9px 16px;cursor:pointer;border:1px solid var(--acc)}
+button.p{background:var(--acc);color:var(--accfg)}
 button.s{background:none;color:var(--acc)}
+button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:8px;background:var(--card)}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:7px 11px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
-th{background:var(--hd);font-weight:600;position:sticky;top:0}
-td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.in{color:var(--in)}.out{color:var(--out)}
-.msg{margin:8px 0;font-size:13px;min-height:18px}.err{color:var(--out)}.ok{color:var(--in)}
-.kpi{display:flex;gap:24px;flex-wrap:wrap;margin-bottom:12px}.kpi b{font-size:20px;display:block}.kpi span{font-size:12px;color:var(--mut)}
-.note{color:var(--mut);font-size:12px;margin:6px 0}
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:10px;background:var(--card);margin-top:10px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--bd);white-space:nowrap}
+th{background:var(--hd);font-size:12px;font-weight:700;color:var(--mut)}
+tr:last-child td{border-bottom:0}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.in{color:var(--in)}.out{color:var(--out)}.mut,.note{color:var(--mut)}
+.note{font-size:12px;margin:4px 0}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-weight:500;background:var(--hd)}
+.msg.ok{color:var(--in)}.msg.err{color:var(--out)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px 16px}
+.kpi b{font-size:24px;display:block}.kpi span{font-size:12px;color:var(--mut)}
+.bd{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.bd.g{background:rgba(23,118,74,.14);color:var(--in)}.bd.r{background:rgba(178,59,39,.14);color:var(--out)}
 </style>
 </head>
 <body>
-<header><h1>Warehouse Inventory</h1><span class="sub">SKU · Bin · Final Bin · Qty with movement reports</span></header>
+<header><div><h1>Warehouse Inventory</h1><div class="sub">SKU &middot; Bin &middot; Final bin &middot; Qty, with day, week and month movement reports</div></div><button class="s" id="rf" style="color:#eaf3ee;border-color:#6d8a7c">Refresh</button></header>
 <nav id="nav"></nav>
 <main id="app"></main>
 <script>
-var KEY='inv_tool_v1',S={stock:{},tx:[]},tab='stock',msg={t:'',c:''};
-var Q={stock:'',rep:{p:'day',g:'sku',from:'',to:''}};
-
-function save(){}
-var PW='',needPw=false,Qm=[],last=null;
+var S={stock:{},tx:[]},tab='stock',msg={t:'',c:''},PW='',needPw=false,Qm=[],last=null,pv=null;
 try{PW=localStorage.getItem('inv_pw')||''}catch(e){}
+var Q={q:'',asof:'',act:'NEW',bt:'',ref:'',f:{sku:'',bin:'',to:'',qty:'',ref:''},rep:{p:'day',g:'sku',from:'',to:''}};
+var fmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata'}),tf=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'});
+var ds=t=>fmt.format(t),today=()=>ds(Date.now());
+var ACT={NEW:['New stock IN'],RTV:['RTV stock IN'],DISPATCH:['Dispatch OUT'],DAMAGE:['Damage &amp; scrap OUT'],TRANSFER:['Transfer bin to bin'],ADJUST:['Adjust to counted qty']};
+var TL={NEW:ACT.NEW[0],IN:ACT.NEW[0],RTV:ACT.RTV[0],DISPATCH:ACT.DISPATCH[0],OUT:ACT.DISPATCH[0],DAMAGE:ACT.DAMAGE[0],TRANSFER:'Transfer',ADJUST:'Adjust'};
+var cat=t=>({NEW:'n',IN:'n',RTV:'r',DISPATCH:'d',OUT:'d',DAMAGE:'x'})[t]||'o';
+var lab=a=>ACT[a][0].replace('&amp;','&');
+var esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+var norm=v=>String(v||'').trim().toUpperCase(),sk=(s,b)=>s+'||'+b,fin=(s,b)=>s+'-'+b,$=i=>document.getElementById(i);
+var setMsg=(t,c)=>{msg={t:t,c:c||''}},nf=v=>Number(v).toLocaleString('en-IN');
+var msgH=()=>msg.t?'<div class="msg '+msg.c+'">'+esc(msg.t)+'</div>':'';
+var cl=(v,c)=>'<td'+(c?' class="'+c+'"':'')+'>'+v+'</td>';
+function tbl(head,rows){return '<div class="tw"><table><thead><tr>'+head.map(h=>'<th'+(h[1]?' class="n"':'')+'>'+h[0]+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.join(''):'<tr><td colspan="'+head.length+'" class="mut">Nothing to show yet.</td></tr>')+'</tbody></table></div>'}
+function dl(name,rows){var c=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+c],{type:'text/csv'}));a.download=name;a.click()}
+
+/* ---------- server ---------- */
 async function api(path,body){
   var o={headers:{'x-app-password':PW,'content-type':'application/json'}};
   if(body){o.method='POST';o.body=JSON.stringify(body)}
@@ -57,174 +79,134 @@ async function api(path,body){
   try{j=await r.json()}catch(e){}
   if(!r.ok){var er=new Error((j&&j.error)||('HTTP '+r.status));er.code=r.status;throw er}
   return j}
-async function load(){
-  var d=await api('data');S={stock:{},tx:d.tx||[]};
-  (d.stock||[]).forEach(function(r){S.stock[sk(r.sku,r.bin)]=r})}
-async function flush(){
-  var q=Qm,bad=0;Qm=[];
-  for(var i=0;i<q.length;i+=300){var j=await api('move',{moves:q.slice(i,i+300)});bad+=(j.res||[]).filter(function(x){return !x[0]}).length}
+async function load(){var d=await api('data');S={stock:{},tx:d.tx||[]};(d.stock||[]).forEach(r=>{S.stock[sk(r.sku,r.bin)]=r})}
+async function flush(){var q=Qm,bad=0;Qm=[];
+  for(var i=0;i<q.length;i+=300){var j=await api('move',{moves:q.slice(i,i+300)});bad+=(j.res||[]).filter(x=>!x[0]).length}
   await load();return bad}
 async function commit(){
-  try{var n=await flush();if(n)setMsg(n+' movement(s) were rejected by the server because stock had changed. Data refreshed.','err')}
+  try{var n=await flush();if(n)setMsg(n+' movement(s) were rejected because stock changed meanwhile. Data refreshed.','err')}
   catch(e){setMsg('Server error: '+e.message,'err');try{await load()}catch(x){}}}
 async function boot(){
   try{await load();needPw=false}
   catch(e){if(e.code===401){needPw=true;if(PW)setMsg('Wrong password.','err')}else setMsg('Cannot reach server: '+e.message,'err')}
   draw()}
-function postT(sku,bin,to,q,ref,date){
-  var e=post(sku,bin,-q,'TRANSFER',ref||('to '+to),date,1);if(e)return e;
-  var a=last;post(sku,to,q,'TRANSFER',ref||('from '+bin),date,1);Qm.push([a,last]);return ''}
-function vLogin(){return '<div class="card"><label>Password<input type="password" id="pw"></label><div class="row" style="margin-top:10px"><button class="p" id="lb">Open</button></div>'+msgH()+'</div>'}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-function p2(n){return n<10?'0'+n:''+n}
-function ds(t){var d=new Date(t);return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
-var today=ds(Date.now());
-var TL={NEW:'New stock IN',IN:'New stock IN',RTV:'RTV stock IN',DISPATCH:'Dispatch OUT',OUT:'Dispatch OUT',DAMAGE:'Damage &amp; scrap OUT',TRANSFER:'Transfer',ADJUST:'Adjust'};
-function cat(t){return {NEW:'n',IN:'n',RTV:'r',DISPATCH:'d',OUT:'d',DAMAGE:'x'}[t]||'o'}
-function bk(t,p){if(p==='day')return ds(t);if(p==='month')return ds(t).slice(0,7);var d=new Date(t);d.setDate(d.getDate()-((d.getDay()+6)%7));return 'Week of '+ds(d.getTime())}
-function sk(s,b){return s+'||'+b}
-function fin(s,b){return s+'-'+b}
-function ts(date){return new Date(date+'T12:00:00').getTime()+S.tx.length}
-function post(sku,bin,d,type,ref,date,nq){
+
+/* ---------- stock logic (date and time are added automatically) ---------- */
+function post(sku,bin,d,type,ref,nq){
   var k=sk(sku,bin),r=S.stock[k]||(S.stock[k]={sku:sku,bin:bin,qty:0});
   if(r.qty+d<0)return 'Not enough stock in '+fin(sku,bin)+' (available '+r.qty+')';
-  r.qty+=d;last={t:ts(date),sku:sku,bin:bin,type:type,d:d,bal:r.qty,ref:ref||''};S.tx.push(last);if(!nq)Qm.push([last]);return ''}
-function norm(v){return String(v||'').trim().toUpperCase()}
-function setMsg(t,c){msg={t:t,c:c}}
-function doMove(f){
-  var type=f.type.value,sku=norm(f.sku.value),bin=norm(f.bin.value),q=parseInt(f.qty.value,10),date=f.date.value||today,ref=f.ref.value.trim();
-  if(!sku||!bin){return setMsg('Enter SKU and bin.','err')}
-  if(isNaN(q)||q<0||(type!=='ADJUST'&&q===0)){return setMsg('Enter a valid quantity.','err')}
-  var e='';
-  if(type==='NEW'||type==='RTV')e=post(sku,bin,q,type,ref,date);
-  else if(type==='DISPATCH'||type==='DAMAGE')e=post(sku,bin,-q,type,ref,date);
-  else if(type==='ADJUST'){var cur=(S.stock[sk(sku,bin)]||{qty:0}).qty;e=post(sku,bin,q-cur,'ADJUST',ref||'count',date)}
-  else{var to=norm(f.bin2.value);if(!to||to===bin)return setMsg('Enter a different destination bin.','err');
-    e=postT(sku,bin,to,q,ref,date)}
-  if(e)setMsg(e,'err');else{save();setMsg('Saved: '+type+' '+q+' of '+fin(sku,bin),'ok')}}
-function doImport(){
-  var lines=document.getElementById('imp').value.split(/\r?\n/),n=0,bad=0;
-  lines.forEach(function(l){if(!l.trim())return;var a=l.split(/[,\t;]/);var s=norm(a[0]),b=norm(a[1]),q=parseInt(a[2],10);
-    if(!s||!b||isNaN(q)||q<=0||s==='SKU'){if(s!=='SKU')bad++;return}
-    if(!post(s,b,q,'IN','import',today))n++;else bad++});
-  save();setMsg('Imported '+n+' rows'+(bad?', skipped '+bad:'')+'.',bad?'err':'ok')}
-function demo(){
-  var skus=['SKU-1001','SKU-1002','SKU-1003','SKU-1004','SKU-1005','SKU-1006'],bins=['A-01-01','A-01-02','B-02-01','B-02-02','C-03-01'],seed=7;
-  function r(){seed=(seed*9301+49297)%233280;return seed/233280}
-  var D=40,base=Date.now()-D*864e5;
-  skus.forEach(function(s,i){for(var j=0;j<3;j++){var b=bins[(i+j)%5];post(s,b,100+Math.floor(r()*200),'IN','opening',ds(base))}});
-  for(var d=1;d<=D;d++){var dt=ds(base+d*864e5);
-    for(var k=0;k<6;k++){var s=skus[Math.floor(r()*6)],b=bins[Math.floor(r()*5)],q=1+Math.floor(r()*40),x=r();
-      if(x<.3)post(s,b,q,'NEW','PO',dt);else if(x<.4)post(s,b,q,'RTV','RTV',dt);else if(x<.8)post(s,b,-q,'DISPATCH','SO',dt);else if(x<.85)post(s,b,-Math.ceil(q/4),'DAMAGE','damaged',dt);else{var b2=bins[Math.floor(r()*5)];if(b2!==b)postT(s,b,b2,q,'',dt)}}}
-  save();setMsg('Demo data loaded (40 days).','ok')}
-function resetAll(){
-  if(prompt('This deletes ALL stock and history for everyone. Type RESET to continue.')!=='RESET'){setMsg('Reset cancelled.','err');return}
-  return api('reset',{}).then(load).then(function(){setMsg('All data cleared.','ok')}).catch(function(e){setMsg('Reset failed: '+e.message,'err')})}
-function report(){
-  var R=Q.rep,txs=S.tx.slice().sort(function(a,b){return a.t-b.t}),run={},map={},from=R.from,to=R.to;
-  txs.forEach(function(x){
-    var g=R.g==='sku'?x.sku:R.g==='bin'?x.bin:fin(x.sku,x.bin);
-    run[g]=(run[g]||0)+x.d;var d=ds(x.t);if((from&&d<from)||(to&&d>to))return;
-    var b=bk(x.t,R.p),k=b+'\t'+g,e=map[k]||(map[k]={b:b,g:g,n:0,r:0,d:0,x:0,o:0,c:0});
-    e.c=run[g];e[cat(x.type)]+=x.d});
-  var rows=Object.keys(map).map(function(k){var e=map[k];e.op=e.c-e.n-e.r-e.d-e.x-e.o;return e});
-  rows.sort(function(a,b){return a.b<b.b?1:a.b>b.b?-1:a.g<b.g?-1:1});return rows}
-function opt(a,v){return a.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>'}).join('')}
-function msgH(){return '<div class="msg '+msg.c+'">'+esc(msg.t)+'</div>'}
-var bulk=null,bt='';
-function pd(s){s=String(s||'').trim();if(!s)return today;var m,r='';
-  if(m=s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/))r=m[1]+'-'+p2(+m[2])+'-'+p2(+m[3]);
-  else if(m=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/))r=m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);
-  if(!r)return '';var d=new Date(r+'T12:00:00');return (isNaN(d.getTime())||ds(d.getTime())!==r)?'':r}
-function pt(s){s=norm(s);if(/^(NEW|IN|NEW STOCK|NEW STOCK IN)$/.test(s))return 'NEW';if(/^RTV/.test(s))return 'RTV';if(/^(DISPATCH|OUT|DISPATCH OUT)$/.test(s))return 'DISPATCH';if(/^(DAMAGE|SCRAP)/.test(s))return 'DAMAGE';if(s==='TRANSFER')return 'TRANSFER';if(s==='ADJUST')return 'ADJUST';return ''}
-function doBulk(text){
-  var rows=[],errs=[],failed=[],ln=0,ok=0;
-  text.split(/\r?\n/).forEach(function(l){ln++;if(!l.trim())return;var a=l.split(/[,\t;]/).map(function(x){return x.trim()});
-    if(norm(a[0])==='DATE')return;
-    var date=pd(a[0]),type=pt(a[1]),sku=norm(a[2]),bin=norm(a[3]),q=parseInt(a[4],10),to=norm(a[5]),ref=a[6]||'',e='';
-    if(!date)e='date not valid';else if(!type)e='type not recognised';else if(!sku||!bin)e='SKU or bin missing';
-    else if(isNaN(q)||q<0||(type!=='ADJUST'&&q===0))e='qty not valid';else if(type==='TRANSFER'&&(!to||to===bin))e='destination bin missing';
-    if(e){errs.push('Line '+ln+': '+e);failed.push(l)}else rows.push({date:date,type:type,sku:sku,bin:bin,q:q,to:to,ref:ref,ln:ln,raw:l,i:rows.length})});
-  rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.i-b.i});
-  rows.forEach(function(r){var e;
-    if(r.type==='NEW'||r.type==='RTV')e=post(r.sku,r.bin,r.q,r.type,r.ref,r.date);
-    else if(r.type==='DISPATCH'||r.type==='DAMAGE')e=post(r.sku,r.bin,-r.q,r.type,r.ref,r.date);
-    else if(r.type==='ADJUST'){var cur=(S.stock[sk(r.sku,r.bin)]||{qty:0}).qty;e=post(r.sku,r.bin,r.q-cur,'ADJUST',r.ref||'count',r.date)}
-    else e=postT(r.sku,r.bin,r.to,r.q,r.ref,r.date);
-    if(e){errs.push('Line '+r.ln+': '+e);failed.push(r.raw)}else ok++});
-  save();bulk={ok:ok,errs:errs};bt=failed.join('\n')}
-function vBulk(){
-  var h='<div class="card"><p style="margin-top:0">Upload many movements in one go. One line per movement:</p>'+
-  '<p style="font-family:Consolas,monospace;font-size:13px;margin:6px 0"><b>Date, Type, SKU, Bin, Qty, To bin, Reference</b></p>'+
-  '<div class="note">Date: YYYY-MM-DD or DD/MM/YYYY (blank means today). Type: NEW, RTV, DISPATCH, DAMAGE, TRANSFER or ADJUST. To bin is needed only for TRANSFER. Reference is optional. The same SKU and bin can appear any number of times on the same day, and each movement is reported on its own date.</div>'+
-  '<div class="row" style="margin:10px 0"><label>Choose a CSV file<input type="file" id="bf" accept=".csv,.tsv,.txt"></label></div>'+
-  '<label style="margin-bottom:10px">Or paste rows from Excel<textarea id="bt" placeholder="2026-12-01,NEW,SKU-1001,A-01-01,200,,PO-11&#10;2026-12-01,DISPATCH,SKU-1001,A-01-01,35,,SO-21&#10;01/12/2026,RTV,SKU-1001,A-01-01,5,,RTV-3&#10;2026-12-02,DAMAGE,SKU-1001,A-01-01,2,,broken&#10;2026-12-02,TRANSFER,SKU-1001,A-01-01,50,B-02-01">'+esc(bt)+'</textarea></label>'+
-  '<div class="row"><button class="p" id="bb">Upload movements</button></div>';
-  if(bulk){h+='<div class="msg '+(bulk.errs.length?'err':'ok')+'">Uploaded '+bulk.ok+' movements'+(bulk.errs.length?'. '+bulk.errs.length+' rows failed and are left in the box so you can fix them and upload again':'')+'.</div>';
-    if(bulk.errs.length)h+='<div class="note">'+bulk.errs.slice(0,15).map(esc).join('<br>')+(bulk.errs.length>15?'<br>and '+(bulk.errs.length-15)+' more':'')+'</div>'}
-  return h+'</div>'}
-function vStock(){
-  var q=Q.stock.toUpperCase(),all=Object.keys(S.stock).map(function(k){return S.stock[k]}).filter(function(r){return r.qty>0||true});
-  var units=0,skus={};all.forEach(function(r){units+=r.qty;if(r.qty>0)skus[r.sku]=1});
-  var rows=all.filter(function(r){return !q||fin(r.sku,r.bin).indexOf(q)>-1}).sort(function(a,b){return fin(a.sku,a.bin)<fin(b.sku,b.bin)?-1:1});
-  var h='<div class="kpi"><div><b>'+Object.keys(skus).length+'</b><span>SKUs in stock</span></div><div><b>'+all.length+'</b><span>SKU-bin records</span></div><div><b>'+units.toLocaleString()+'</b><span>Total units</span></div></div>';
-  h+='<div class="row" style="margin-bottom:10px"><label>Search SKU, bin or final bin<input id="q" value="'+esc(Q.stock)+'" placeholder="e.g. SKU-1001 or A-01"></label></div>';
-  h+='<div class="tw"><table><thead><tr><th>SKU</th><th>Bin</th><th>Final bin (SKU+Bin)</th><th class="n">Qty</th></tr></thead><tbody>';
-  if(!rows.length)h+='<tr><td colspan="4">No stock yet. Add stock under Move stock, paste a list under Import, or load demo data.</td></tr>';
-  rows.slice(0,300).forEach(function(r){h+='<tr><td>'+esc(r.sku)+'</td><td>'+esc(r.bin)+'</td><td>'+esc(fin(r.sku,r.bin))+'</td><td class="n">'+r.qty.toLocaleString()+'</td></tr>'});
-  h+='</tbody></table></div>';
-  if(rows.length>300)h+='<div class="note">Showing first 300 of '+rows.length+' rows. Use search to narrow.</div>';
-  return h}
-function vMove(){
-  var h='<div class="card"><form id="mf" onsubmit="return false"><div class="row">'+
-  '<label>Action<select name="type" id="mt"><option value="NEW">New stock IN</option><option value="RTV">RTV stock IN</option><option value="DISPATCH">Dispatch OUT</option><option value="DAMAGE">Damage &amp; scrap OUT</option><option value="TRANSFER">Transfer bin to bin</option><option value="ADJUST">Adjust (set counted qty)</option></select></label>'+
-  '<label>SKU<input name="sku" autocomplete="off"></label><label>Bin (from)<input name="bin" autocomplete="off"></label>'+
-  '<label id="b2l" style="display:none">Bin (to)<input name="bin2" autocomplete="off"></label>'+
-  '<label>Qty<input name="qty" type="number" min="0" style="min-width:90px"></label>'+
-  '<label>Date<input name="date" type="date" value="'+today+'"></label><label>Reference<input name="ref" placeholder="PO / SO / RTV / reason"></label>'+
-  '<button class="p" id="mb">Save movement</button></div></form>'+msgH()+'</div>';
-  h+='<h3 style="margin:0 0 8px;font-size:15px">Recent movements</h3><div class="tw"><table><thead><tr><th>Date</th><th>Type</th><th>SKU</th><th>Bin</th><th>Final bin</th><th class="n">Change</th><th class="n">Balance</th><th>Ref</th></tr></thead><tbody>';
-  var last=S.tx.slice(-40).reverse();
-  if(!last.length)h+='<tr><td colspan="8">No movements yet.</td></tr>';
-  last.forEach(function(x){h+='<tr><td>'+ds(x.t)+'</td><td>'+(TL[x.type]||x.type)+'</td><td>'+esc(x.sku)+'</td><td>'+esc(x.bin)+'</td><td>'+esc(fin(x.sku,x.bin))+'</td><td class="n '+(x.d>0?'in':'out')+'">'+(x.d>0?'+':'')+x.d+'</td><td class="n">'+x.bal+'</td><td>'+esc(x.ref)+'</td></tr>'});
-  return h+'</tbody></table></div>'}
-function vRep(){
-  var R=Q.rep,rows=report(),gl={sku:'SKU',bin:'Bin',fin:'Final bin'}[R.g];
-  var h='<div class="card"><div class="row"><label>Period<select id="rp">'+opt([['day','Daily'],['week','Weekly'],['month','Monthly']],R.p)+'</select></label>'+
+  r.qty+=d;last={t:Date.now(),sku:sku,bin:bin,type:type,d:d,bal:r.qty,ref:ref||''};S.tx.push(last);if(!nq)Qm.push([last]);return ''}
+function postT(sku,bin,to,q,ref){
+  var e=post(sku,bin,-q,'TRANSFER',ref||('to '+to),1);if(e)return e;
+  var a=last;post(sku,to,q,'TRANSFER',ref||('from '+bin),1);Qm.push([a,last]);return ''}
+function apply(a,r,ref){
+  if(a==='NEW'||a==='RTV')return post(r.sku,r.bin,r.q,a,ref);
+  if(a==='DISPATCH'||a==='DAMAGE')return post(r.sku,r.bin,-r.q,a,ref);
+  if(a==='ADJUST'){var c=(S.stock[sk(r.sku,r.bin)]||{qty:0}).qty;return r.q===c?'':post(r.sku,r.bin,r.q-c,'ADJUST',ref||'count')}
+  return postT(r.sku,r.bin,r.to,r.q,ref)}
+function chk(a,r){
+  return !r.sku||!r.bin?'Enter SKU and bin.':/\|\|/.test(r.sku+r.bin+r.to)?'Remove || from names.':
+  !Number.isInteger(r.q)||r.q<0||(a!=='ADJUST'&&r.q===0)?'Qty must be a whole number'+(a==='ADJUST'?'.':' above 0.'):
+  a==='TRANSFER'&&(!r.to||r.to===r.bin)?'Enter a different To bin.':''}
+function parse(text,a){
+  var T=a==='TRANSFER',rows={},errs=[],n=0,merged=0,ln=0;
+  text.split(/\r?\n/).forEach(l=>{ln++;if(!l.trim())return;
+    var c=l.split(/[,\t;]/).map(x=>x.trim()),qs=T?c[3]:c[2],r={sku:norm(c[0]),bin:norm(c[1]),to:T?norm(c[2]):'',q:(qs===''||qs==null)?NaN:Number(qs)};
+    if(r.sku==='SKU')return;
+    var e=chk(a,r);if(e){errs.push('Line '+ln+': '+e);return}
+    var k=r.sku+'|'+r.bin+'|'+r.to,o=rows[k];n++;
+    if(o){merged++;o.q=a==='ADJUST'?r.q:o.q+r.q}else rows[k]=r});
+  return{rows:Object.keys(rows).map(k=>rows[k]),errs:errs,n:n,merged:merged}}
+function enrich(a,rows){var out=a==='DISPATCH'||a==='DAMAGE'||a==='TRANSFER';
+  return rows.map(r=>{var cur=(S.stock[sk(r.sku,r.bin)]||{qty:0}).qty;r.cur=cur;r.after=a==='ADJUST'?r.q:out?cur-r.q:cur+r.q;r.bad=r.after<0?'Short: only '+cur+' available':'';return r})}
+
+/* ---------- reports ---------- */
+function bk(t,p){var d=ds(t);if(p==='day')return d;if(p==='month')return d.slice(0,7);
+  var a=d.split('-'),u=new Date(Date.UTC(+a[0],+a[1]-1,+a[2]));u.setUTCDate(u.getUTCDate()-((u.getUTCDay()+6)%7));return 'Week of '+u.toISOString().slice(0,10)}
+function report(){var R=Q.rep,run={},map={};
+  S.tx.slice().sort((a,b)=>a.t-b.t).forEach(x=>{
+    var g=R.g==='sku'?x.sku:R.g==='bin'?x.bin:fin(x.sku,x.bin),d=ds(x.t);run[g]=(run[g]||0)+x.d;
+    if((R.from&&d<R.from)||(R.to&&d>R.to))return;
+    var b=bk(x.t,R.p),k=b+'\t'+g,e=map[k]||(map[k]={b:b,g:g,n:0,r:0,d:0,x:0,o:0,c:0});e.c=run[g];e[cat(x.type)]+=x.d});
+  return Object.keys(map).map(k=>{var e=map[k];e.op=e.c-e.n-e.r-e.d-e.x-e.o;return e}).sort((a,b)=>a.b<b.b?1:a.b>b.b?-1:a.g<b.g?-1:1)}
+function stockRows(all){var q=Q.q.toUpperCase(),d=Q.asof||today(),rows;
+  if(d>=today())rows=Object.keys(S.stock).map(k=>S.stock[k]);
+  else{var m={};S.tx.forEach(x=>{if(ds(x.t)<=d){var k=sk(x.sku,x.bin);(m[k]=m[k]||{sku:x.sku,bin:x.bin,qty:0}).qty+=x.d}});rows=Object.keys(m).map(k=>m[k])}
+  return rows.filter(r=>r.qty!==0&&(all||!q||fin(r.sku,r.bin).indexOf(q)>-1)).sort((a,b)=>fin(a.sku,a.bin)<fin(b.sku,b.bin)?-1:1)}
+
+/* ---------- views ---------- */
+function stockTbl(){var r=stockRows();
+  return tbl([['SKU'],['Bin'],['Final bin (SKU+Bin)'],['Qty',1]],r.slice(0,300).map(x=>'<tr>'+cl(esc(x.sku))+cl(esc(x.bin))+cl(esc(fin(x.sku,x.bin)))+cl(nf(x.qty),'n')+'</tr>'))+(r.length>300?'<div class="note">Showing 300 of '+r.length+' rows. Search or export to see all.</div>':'')}
+function vStock(){var all=stockRows(1),u=0,s={};all.forEach(r=>{u+=r.qty;s[r.sku]=1});var d=Q.asof||today();
+  return '<div class="kpis"><div class="kpi"><b>'+Object.keys(s).length+'</b><span>SKUs in stock</span></div><div class="kpi"><b>'+all.length+'</b><span>SKU + bin records</span></div><div class="kpi"><b>'+nf(u)+'</b><span>Total units on '+d+'</span></div></div>'+
+  '<div class="card"><div class="row"><label>Stock as on date<input type="date" id="ao" max="'+today()+'" value="'+d+'"></label><label>Search SKU or bin<input id="q" value="'+esc(Q.q)+'" placeholder="e.g. SKU-1001 or A-01"></label><button class="s" id="ex">Export CSV</button></div>'+
+  '<div class="note">Pick any past date to see the exact stock at the end of that day. It is calculated from all movements, so it is correct for any date.</div><div id="st">'+stockTbl()+'</div></div>'}
+function vPrev(){var a=Q.act,T=a==='TRANSFER',ok=pv.rows.filter(r=>!r.bad),h='<div class="card"><h3>Review before saving: '+ACT[a][0]+'</h3><div class="note">'+pv.n+' valid rows read'+(pv.merged?'. '+pv.merged+' duplicate rows were merged by adding their quantities':'')+'.</div>';
+  if(pv.errs.length)h+='<div class="msg err" style="margin-top:8px">'+pv.errs.slice(0,10).map(esc).join('<br>')+(pv.errs.length>10?'<br>and '+(pv.errs.length-10)+' more':'')+'<br>These lines will be skipped.</div>';
+  h+=tbl([['SKU'],['Bin']].concat(T?[['To bin']]:[]).concat([[a==='ADJUST'?'Counted qty':'Qty',1],['Current',1],['After',1],['Status']]),
+    pv.rows.slice(0,300).map(r=>'<tr>'+cl(esc(r.sku))+cl(esc(r.bin))+(T?cl(esc(r.to)):'')+cl(nf(r.q),'n')+cl(nf(r.cur),'n')+cl(nf(r.after),'n')+cl(r.bad?'<span class="bd r">'+esc(r.bad)+'</span>':'<span class="bd g">OK</span>')+'</tr>'));
+  return h+'<div class="row" style="margin-top:12px"><button class="p" id="cf"'+(ok.length?'':' disabled')+'>Confirm and save '+ok.length+' rows</button><button class="s" id="cx">Cancel</button></div></div>'}
+function vMove(){var a=Q.act,T=a==='TRANSFER',A=a==='ADJUST',f=Q.f,fm=T?'SKU, From bin, To bin, Qty':A?'SKU, Bin, Counted qty':'SKU, Bin, Qty',
+  h='<div class="card"><div class="row"><label>Action<select id="act">'+Object.keys(ACT).map(k=>'<option value="'+k+'"'+(k===a?' selected':'')+'>'+ACT[k][0]+'</option>').join('')+'</select></label>'+
+  '<div class="grow note">Date and time are added automatically. Bulk file columns for this action: <b>'+fm+'</b>. A header row is optional. If the same SKU and bin appears more than once, the quantities are added up for you.</div></div></div>';
+  if(pv)return h+vPrev();
+  h+='<div class="grid"><div class="card"><h3>Enter one by one</h3><div class="stack">'+
+  '<label>SKU<input data-f="sku" value="'+esc(f.sku)+'" autocomplete="off"></label><label>'+(T?'From bin':'Bin')+'<input data-f="bin" value="'+esc(f.bin)+'" autocomplete="off"></label>'+
+  (T?'<label>To bin<input data-f="to" value="'+esc(f.to)+'" autocomplete="off"></label>':'')+
+  '<label>'+(A?'Counted qty':'Qty')+'<input data-f="qty" type="number" min="0" value="'+esc(f.qty)+'"></label><label>Reference (optional)<input data-f="ref" value="'+esc(f.ref)+'" placeholder="PO / SO / RTV no. or reason"></label>'+
+  '<div><button class="p" id="sb">Save '+lab(a)+'</button></div></div></div>'+
+  '<div class="card"><h3>Bulk upload</h3><div class="stack"><label>CSV or Excel file<input type="file" id="bf" accept=".csv,.tsv,.txt,.xlsx,.xls"></label>'+
+  '<label>Or paste rows from Excel<textarea id="bt" placeholder="'+(T?'SKU-1001,A-01-01,B-02-01,50':A?'SKU-1001,A-01-01,120':'SKU-1001,A-01-01,50')+'&#10;SKU-1002,A-01-02,'+(T?'C-03-01,':'')+'30">'+esc(Q.bt)+'</textarea></label>'+
+  '<label>Reference for all rows (optional)<input id="br" value="'+esc(Q.ref)+'"></label><div><button class="p" id="pvb">Review upload</button></div></div></div></div>';
+  var tx=S.tx.slice(-30).reverse();
+  return h+'<h3 style="margin:22px 0 0">Recent movements</h3>'+tbl([['Date and time'],['Action'],['SKU'],['Bin'],['Final bin'],['Change',1],['Balance',1],['Reference']],
+    tx.map(x=>'<tr>'+cl(ds(x.t)+' '+tf.format(x.t))+cl(TL[x.type]||x.type)+cl(esc(x.sku))+cl(esc(x.bin))+cl(esc(fin(x.sku,x.bin)))+cl((x.d>0?'+':'')+x.d,'n '+(x.d>0?'in':'out'))+cl(nf(x.bal),'n')+cl(esc(x.ref))+'</tr>'))}
+function opt(a,v){return a.map(x=>'<option value="'+x[0]+'"'+(x[0]===v?' selected':'')+'>'+x[1]+'</option>').join('')}
+function vRep(){var R=Q.rep,rows=report(),g={sku:'SKU',bin:'Bin',fin:'Final bin'}[R.g],ti=0,to=0;rows.forEach(e=>{ti+=e.n+e.r;to-=e.d+e.x});
+  var sg=v=>v>0?'+'+nf(v):nf(v);
+  return '<div class="card"><div class="row"><label>Period<select id="rp">'+opt([['day','Daily'],['week','Weekly'],['month','Monthly']],R.p)+'</select></label>'+
   '<label>Group by<select id="rg">'+opt([['sku','SKU-wise'],['bin','Bin-wise'],['fin','SKU + Bin (final bin)']],R.g)+'</select></label>'+
-  '<label>From<input type="date" id="rf" value="'+R.from+'"></label><label>To<input type="date" id="rt" value="'+R.to+'"></label></div>'+
-  '<div class="note">Opening + IN − OUT ± transfer/adjust = Closing. Bin-wise reports show a transfer as minus at the source bin and plus at the destination bin. Every movement is counted on its own date, and a day can have any number of movements.</div></div>';
-  h+='<div class="tw"><table><thead><tr><th>Period</th><th>'+gl+'</th><th class="n">Opening</th><th class="n">New stock IN</th><th class="n">RTV stock IN</th><th class="n">Dispatch OUT</th><th class="n">Damage &amp; scrap OUT</th><th class="n">Transfer / adjust (net)</th><th class="n">Closing</th></tr></thead><tbody>';
-  if(!rows.length)h+='<tr><td colspan="8">No movements in this range.</td></tr>';
-  var ti=0,to=0;rows.forEach(function(e){ti+=e.n+e.r;to-=e.d+e.x});
-  rows.slice(0,500).forEach(function(e){h+='<tr><td>'+esc(e.b)+'</td><td>'+esc(e.g)+'</td><td class="n">'+e.op+'</td><td class="n in">'+(e.n?'+'+e.n:'0')+'</td><td class="n in">'+(e.r?'+'+e.r:'0')+'</td><td class="n out">'+(e.d?'−'+(-e.d):'0')+'</td><td class="n out">'+(e.x?'−'+(-e.x):'0')+'</td><td class="n">'+(e.o>0?'+'+e.o:e.o)+'</td><td class="n">'+e.c+'</td></tr>'});
-  h+='</tbody></table></div>';
-  if(rows.length)h+='<div class="note">Total In: '+ti.toLocaleString()+' · Total Out: '+to.toLocaleString()+(rows.length>500?' · Showing first 500 of '+rows.length+' rows; narrow the date range.':'')+'</div>';
-  return h}
-function vImp(){
-  return '<div class="card"><p style="margin-top:0">Paste opening stock, one line per record: <b>SKU, Bin, Qty</b> (comma, tab or semicolon separated). You can paste directly from Excel.</p>'+
-  '<textarea id="imp" placeholder="SKU-1001,A-01-01,120&#10;SKU-1002,B-02-01,45"></textarea><div class="row" style="margin-top:10px"><button class="p" id="ib">Import stock</button></div>'+msgH()+'</div>'+
-  '<div class="card"><div class="row"><button class="s" id="db">Load demo data</button><button class="s" id="rb">Reset all data</button></div>'+
-  '<div class="note">Data is saved in the shared Upstash database. Demo data and Reset change real data for everyone, so use them only while testing.</div></div>'}
-var views={stock:vStock,move:vMove,bulk:vBulk,rep:vRep,imp:vImp},names=[['stock','Stock'],['move','Move stock'],['bulk','Bulk upload'],['rep','Reports'],['imp','Import & demo']];
-async function go(t){tab=t;if(t!=='move'&&t!=='imp'&&t!=='bulk')msg={t:'',c:''};draw();if(t==='stock'||t==='rep'){try{await load();draw()}catch(e){}}}
+  '<label>From<input type="date" id="rf1" value="'+R.from+'"></label><label>To<input type="date" id="rt" value="'+R.to+'"></label><button class="s" id="ex2">Export CSV</button></div>'+
+  '<div class="note">Opening + IN &minus; OUT &plusmn; transfer/adjust = Closing. Every movement is counted on the day it happened, and a day can have any number of movements.</div>'+
+  tbl([['Period'],[g],['Opening',1],['New stock IN',1],['RTV stock IN',1],['Dispatch OUT',1],['Damage &amp; scrap OUT',1],['Transfer / adjust',1],['Closing',1]],
+    rows.slice(0,500).map(e=>'<tr>'+cl(esc(e.b))+cl(esc(e.g))+cl(nf(e.op),'n')+cl(e.n?'+'+nf(e.n):'0','n in')+cl(e.r?'+'+nf(e.r):'0','n in')+cl(e.d?'&minus;'+nf(-e.d):'0','n out')+cl(e.x?'&minus;'+nf(-e.x):'0','n out')+cl(sg(e.o),'n')+cl('<b>'+nf(e.c)+'</b>','n')+'</tr>'))+
+  (rows.length?'<div class="note">Total IN: '+nf(ti)+' &middot; Total OUT: '+nf(to)+(rows.length>500?' &middot; Showing first 500 of '+rows.length+' rows. Narrow the date range or export.':'')+'</div>':'')+'</div>'}
+var vLogin=()=>'<div class="card" style="max-width:380px;margin:40px auto"><h3>Sign in</h3><div class="stack"><label>Password<input type="password" id="pw"></label><div><button class="p" id="lb">Open</button></div></div></div>';
+var views={stock:vStock,move:vMove,rep:vRep},names=[['stock','Stock'],['move','Move stock'],['rep','Reports']];
+async function go(t){tab=t;pv=null;msg={t:'',c:''};draw();if(t!=='move'){try{await load();draw()}catch(e){}}}
 function draw(){
-  document.getElementById('nav').innerHTML=names.map(function(n){return '<button data-t="'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+n[1]+'</button>'}).join('');
-  document.getElementById('app').innerHTML=(needPw?vLogin():views[tab]());bind()}
-function $(i){return document.getElementById(i)}
+  $('nav').innerHTML=names.map(n=>'<button data-t="'+n[0]+'" class="'+(tab===n[0]?'on':'')+'">'+n[1]+'</button>').join('');
+  $('app').innerHTML=needPw?msgH()+vLogin():msgH()+views[tab]();bind()}
+function on(id,ev,fn){var e=$(id);if(e)e[ev]=fn}
 function bind(){
-  document.querySelectorAll('#nav button').forEach(function(b){b.onclick=function(){go(b.dataset.t)}});
-  if($('q'))$('q').oninput=function(){Q.stock=this.value;var pos=this.selectionStart;draw();var q=$('q');q.focus();q.setSelectionRange(pos,pos)};
-  if($('mb')){var f=$('mf');$('mt').onchange=function(){$('b2l').style.display=this.value==='TRANSFER'?'flex':'none'};
-    $('mb').onclick=async function(){var t=f.type.value;doMove(f);var keep={t:t};await commit();draw();$('mt').value=keep.t;$('mt').onchange()}}
-  if($('ib'))$('ib').onclick=async function(){doImport();await commit();draw()};
-  if($('lb'))$('lb').onclick=async function(){PW=$('pw').value;try{localStorage.setItem('inv_pw',PW)}catch(e){}setMsg('','');await boot()};
-  if($('bb'))$('bb').onclick=async function(){doBulk($('bt').value);await commit();draw()};
-  if($('bf'))$('bf').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){$('bt').value=rd.result};rd.readAsText(f)};
-  if($('db'))$('db').onclick=async function(){demo();await commit();draw()};
-  if($('rb'))$('rb').onclick=async function(){await resetAll();draw()};
-  if($('rp')){$('rp').onchange=function(){Q.rep.p=this.value;draw()};$('rg').onchange=function(){Q.rep.g=this.value;draw()};
-    $('rf').onchange=function(){Q.rep.from=this.value;draw()};$('rt').onchange=function(){Q.rep.to=this.value;draw()}}}
+  document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+  document.querySelectorAll('[data-f]').forEach(el=>el.oninput=()=>{Q.f[el.dataset.f]=el.value});
+  on('rf','onclick',async()=>{try{await load();setMsg('Data refreshed.','ok')}catch(e){setMsg(e.message,'err')}draw()});
+  on('lb','onclick',async()=>{PW=$('pw').value;try{localStorage.setItem('inv_pw',PW)}catch(e){}setMsg('');await boot()});
+  on('q','oninput',function(){Q.q=this.value;$('st').innerHTML=stockTbl()});
+  on('ao','onchange',function(){Q.asof=this.value;draw()});
+  on('ex','onclick',()=>dl('stock-'+(Q.asof||today())+'.csv',[['SKU','Bin','Final bin','Qty']].concat(stockRows().map(r=>[r.sku,r.bin,fin(r.sku,r.bin),r.qty]))));
+  on('act','onchange',function(){Q.act=this.value;pv=null;draw()});
+  on('bt','oninput',function(){Q.bt=this.value});on('br','oninput',function(){Q.ref=this.value});
+  on('sb','onclick',async()=>{var a=Q.act,f=Q.f,r={sku:norm(f.sku),bin:norm(f.bin),to:norm(f.to),q:f.qty===''?NaN:Number(f.qty)},e=chk(a,r)||apply(a,r,f.ref.trim());
+    if(e){setMsg(e,'err');draw();return}
+    setMsg('Saved '+lab(a)+': '+nf(r.q)+' for '+fin(r.sku,r.bin)+(a==='TRANSFER'?' to '+r.to:''),'ok');await commit();Q.f={sku:'',bin:'',to:'',qty:'',ref:''};draw()});
+  on('pvb','onclick',()=>{var p=parse(Q.bt,Q.act);p.rows=enrich(Q.act,p.rows);
+    if(!p.rows.length&&!p.errs.length){setMsg('Paste rows or choose a file first.','err')}else{pv=p;setMsg('')}draw()});
+  on('cx','onclick',()=>{pv=null;draw()});
+  on('cf','onclick',async()=>{var a=Q.act,n=0;pv.rows.filter(r=>!r.bad).forEach(r=>{if(!apply(a,r,Q.ref.trim()))n++});
+    setMsg('Saved '+n+' rows for '+lab(a)+'.','ok');await commit();pv=null;Q.bt='';Q.ref='';draw()});
+  on('bf','onchange',function(){var f=this.files[0];if(!f)return;var rd=new FileReader(),isX=/\.xlsx?$/i.test(f.name),put=t=>{Q.bt=t;$('bt').value=t};
+    rd.onload=()=>{
+      if(!isX){var t=String(rd.result);if(t.slice(0,2)==='PK'||t.indexOf('\u0000')>-1){alert('This file is not a CSV. Choose a .csv or .xlsx file.');return}put(t);return}
+      if(!window.XLSX){alert('Excel reader could not load. Check the internet connection or save the sheet as CSV.');return}
+      try{var wb=XLSX.read(rd.result,{type:'array'}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+        put(rows.map(r=>r.slice(0,4).map(x=>String(x).replace(/[,;\t\r\n]/g,' ').trim()).join(',')).filter(l=>l.replace(/,/g,'')).join('\n'))}
+      catch(e){alert('Could not read this Excel file: '+e.message)}};
+    isX?rd.readAsArrayBuffer(f):rd.readAsText(f)});
+  on('rp','onchange',function(){Q.rep.p=this.value;draw()});on('rg','onchange',function(){Q.rep.g=this.value;draw()});
+  on('rf1','onchange',function(){Q.rep.from=this.value;draw()});on('rt','onchange',function(){Q.rep.to=this.value;draw()});
+  on('ex2','onclick',()=>dl('movement-report.csv',[['Period','Group','Opening','New stock IN','RTV stock IN','Dispatch OUT','Damage and scrap OUT','Transfer/adjust','Closing']].concat(report().map(e=>[e.b,e.g,e.op,e.n,e.r,-e.d,-e.x,e.o,e.c]))))}
 boot();
 </script>
 </body>
